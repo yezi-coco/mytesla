@@ -17,6 +17,7 @@ from app.services.repository import (
     compute_and_store_charge_tou_cost,
     load_activity_windows,
     parse_tariff_slots,
+    to_utc_naive,
 )
 
 logger = logging.getLogger(__name__)
@@ -187,7 +188,7 @@ class GeofenceParkingSweeper:
               AND COALESCE(ce.is_manual_cost, FALSE) = FALSE
               AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL
             """,
-            since,
+            to_utc_naive(since),
         )
         settled = 0
         for r in rows:

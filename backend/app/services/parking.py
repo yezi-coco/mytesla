@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
 
@@ -54,7 +54,8 @@ class StateSlice:
 
 
 def make_parking_key(car_id: int, start_date: datetime) -> str:
-    return f"{int(car_id)}_{int(start_date.timestamp())}"
+    dt = start_date.replace(tzinfo=timezone.utc) if start_date.tzinfo is None else start_date.astimezone(timezone.utc)
+    return f"{int(car_id)}_{int(dt.timestamp())}"
 
 
 def derive_parking_windows(

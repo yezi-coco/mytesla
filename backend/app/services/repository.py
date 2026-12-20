@@ -19,6 +19,24 @@ def local_tz() -> ZoneInfo:
     return ZoneInfo(settings.tz)
 
 
+def to_utc_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    """Normalize TeslaMate naive-UTC or aware datetime to UTC-aware datetime."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def to_utc_naive(dt: Optional[datetime]) -> Optional[datetime]:
+    """Convert aware or naive-UTC datetime to naive UTC for TeslaMate timestamp columns."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt
+    return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+
 async def resolve_car_id(pool: asyncpg.Pool, car_id: Optional[int] = None) -> int:
     if car_id is not None:
         return int(car_id)
@@ -67,10 +85,10 @@ async def load_activity_windows(
     drive_params: List[Any] = [car_id]
     drive_where = ["d.car_id = $1"]
     if start_dt is not None:
-        drive_params.append(start_dt - timedelta(days=2))
+        drive_params.append(to_utc_naive(start_dt - timedelta(days=2)))
         drive_where.append(f"d.start_date >= ${len(drive_params)}")
     if end_dt is not None:
-        drive_params.append(end_dt + timedelta(days=1))
+        drive_params.append(to_utc_naive(end_dt + timedelta(days=1)))
         drive_where.append(f"d.start_date <= ${len(drive_params)}")
 
     drive_rows = await pool.fetch(
@@ -97,10 +115,10 @@ async def load_activity_windows(
     charge_params: List[Any] = [car_id]
     charge_where = ["c.car_id = $1"]
     if start_dt is not None:
-        charge_params.append(start_dt - timedelta(days=2))
+        charge_params.append(to_utc_naive(start_dt - timedelta(days=2)))
         charge_where.append(f"c.start_date >= ${len(charge_params)}")
     if end_dt is not None:
-        charge_params.append(end_dt + timedelta(days=1))
+        charge_params.append(to_utc_naive(end_dt + timedelta(days=1)))
         charge_where.append(f"c.start_date <= ${len(charge_params)}")
 
     charge_rows = await pool.fetch(
@@ -128,8 +146,8 @@ async def load_activity_windows(
             ActivityWindow(
                 kind="drive",
                 activity_id=int(r["id"]),
-                start_date=r["start_date"],
-                end_date=r["end_date"],
+                start_date=to_utc_aware(r["start_date"]),  # type: ignore[arg-type]
+                end_date=to_utc_aware(r["end_date"]),
                 start_lat=float(r["start_lat"]) if r["start_lat"] is not None else None,
                 start_lon=float(r["start_lon"]) if r["start_lon"] is not None else None,
                 end_lat=float(r["end_lat"]) if r["end_lat"] is not None else None,
@@ -148,8 +166,8 @@ async def load_activity_windows(
             ActivityWindow(
                 kind="charge",
                 activity_id=int(r["id"]),
-                start_date=r["start_date"],
-                end_date=r["end_date"],
+                start_date=to_utc_aware(r["start_date"]),  # type: ignore[arg-type]
+                end_date=to_utc_aware(r["end_date"]),
                 start_lat=float(r["lat"]) if r["lat"] is not None else None,
                 start_lon=float(r["lon"]) if r["lon"] is not None else None,
                 end_lat=float(r["lat"]) if r["lat"] is not None else None,
@@ -231,14 +249,14 @@ async def compute_and_store_charge_tou_cost(
         "SELECT date, charger_power FROM charges WHERE charging_process_id = $1 AND charger_power IS NOT NULL ORDER BY date ASC",
         charge_id,
     )
-    samples = [(r["date"], float(r["charger_power"])) for r in sample_rows]
+    samples = [(to_utc_aware(r["date"]), float(r["charger_power"])) for r in sample_rows]
     cost = calculate_tou_charging_cost(
-        samples=samples,
+        samples=samples,  # type: ignore[arg-type]
         total_energy_kwh=energy_kwh,
         slots=slots,
         tz=local_tz(),
-        start_dt=charge_row["start_date"],
-        end_dt=charge_row["end_date"],
+        start_dt=to_utc_aware(charge_row["start_date"]),
+        end_dt=to_utc_aware(charge_row["end_date"]),
     )
     if cost is None:
         return None
@@ -328,16 +346,16 @@ def parse_period_bounds(
     now_local = datetime.now(tz)
 
     if start_date or end_date:
-        s_dt = (
-            datetime.fromisoformat(start_date).replace(tzinfo=tz).astimezone(timezone.utc)
-            if start_date
-            else None
-        )
+        if start_date:
+            parsed_s = datetime.fromisoformat(start_date)
+            s_dt = (parsed_s.replace(tzinfo=tz) if parsed_s.tzinfo is None else parsed_s).astimezone(timezone.utc)
+        else:
+            s_dt = None
         if end_date:
             parsed_e = datetime.fromisoformat(end_date)
             if len(end_date) == 10:
                 parsed_e = parsed_e.replace(hour=23, minute=59, second=59)
-            e_dt = parsed_e.replace(tzinfo=tz).astimezone(timezone.utc)
+            e_dt = (parsed_e.replace(tzinfo=tz) if parsed_e.tzinfo is None else parsed_e).astimezone(timezone.utc)
         else:
             e_dt = None
         return s_dt, e_dt

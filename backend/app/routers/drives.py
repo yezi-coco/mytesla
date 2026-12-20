@@ -15,6 +15,7 @@ from app.services.repository import (
     get_global_avg_price,
     load_parking_geofences,
     match_parking_geofence,
+    to_utc_aware,
 )
 
 router = APIRouter(tags=["drives"], dependencies=[Depends(verify_bearer_token)])
@@ -98,7 +99,7 @@ async def get_drive_detail(
 
     points = [
         PositionPoint(
-            ts=p["date"],
+            ts=to_utc_aware(p["date"]),  # type: ignore[arg-type]
             lat=float(p["latitude"]) if p["latitude"] is not None else None,
             lon=float(p["longitude"]) if p["longitude"] is not None else None,
             speed=float(p["speed"]) if p["speed"] is not None else None,
@@ -153,8 +154,8 @@ async def get_drive_detail(
         "car_name": row["car_name"] or "Tesla",
         "car_model": row["car_model"],
         "car_trim": row["car_trim"],
-        "start_date": row["start_date"].isoformat(),
-        "end_date": row["end_date"].isoformat() if row["end_date"] else None,
+        "start_date": to_utc_aware(row["start_date"]).isoformat(),  # type: ignore[union-attr]
+        "end_date": to_utc_aware(row["end_date"]).isoformat() if row["end_date"] else None,  # type: ignore[union-attr]
         "duration_min": round(float(row["duration_min"] or 0.0), 1),
         "distance_km": round(float(row["distance"] or 0.0), 1),
         "category": row["category"],

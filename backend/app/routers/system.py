@@ -9,6 +9,7 @@ from app.config import settings
 from app.db import db
 from app.schemas import AddressCacheRequest, CarItem, GenericOkResponse, HealthResponse
 from app.services.geocoder import AddressResolver
+from app.services.repository import to_utc_aware
 
 router = APIRouter(tags=["system"], dependencies=[Depends(verify_bearer_token)])
 
@@ -29,7 +30,7 @@ async def health_check(request: Request) -> HealthResponse:
             )
         )
         if tm_ready:
-            latest_pos = await db.pool.fetchval("SELECT MAX(date) FROM positions")
+            latest_pos = to_utc_aware(await db.pool.fetchval("SELECT MAX(date) FROM positions"))
     except Exception:
         db_ok = False
     return HealthResponse(

@@ -10,7 +10,9 @@ from app.services.parking import (
     build_sleep_gantt,
     compute_climate_minutes,
     derive_parking_windows,
+    make_parking_key,
 )
+from app.services.repository import to_utc_aware, to_utc_naive
 
 
 class TestParking(unittest.TestCase):
@@ -92,6 +94,15 @@ class TestParking(unittest.TestCase):
             PositionPoint(ts=t0 + timedelta(minutes=28), is_climate_on=False),
         ]
         self.assertEqual(compute_climate_minutes(positions), 18)
+
+    def test_utc_timestamp_normalization_and_parking_key(self) -> None:
+        naive_utc = datetime(2026, 12, 20, 4, 7, 12)
+        aware_utc = datetime(2026, 12, 20, 4, 7, 12, tzinfo=timezone.utc)
+        self.assertEqual(to_utc_aware(naive_utc), aware_utc)
+        self.assertEqual(to_utc_naive(aware_utc), naive_utc)
+        self.assertIsNone(to_utc_aware(None))
+        self.assertIsNone(to_utc_naive(None))
+        self.assertEqual(make_parking_key(1, naive_utc), make_parking_key(1, aware_utc))
 
 
 if __name__ == "__main__":
