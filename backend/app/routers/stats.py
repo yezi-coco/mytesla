@@ -18,6 +18,8 @@ from app.services.repository import (
     local_tz,
     parse_period_bounds,
     resolve_car_id,
+    to_utc_aware,
+    to_utc_naive,
 )
 
 router = APIRouter(tags=["stats"], dependencies=[Depends(verify_bearer_token)])
@@ -38,10 +40,10 @@ async def get_stats_summary(
     d_params: List[Any] = [cid]
     d_where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
     if s_dt is not None:
-        d_params.append(s_dt)
+        d_params.append(to_utc_naive(s_dt))
         d_where.append(f"d.start_date >= ${len(d_params)}")
     if e_dt is not None:
-        d_params.append(e_dt)
+        d_params.append(to_utc_naive(e_dt))
         d_where.append(f"d.start_date <= ${len(d_params)}")
 
     d_row = await db.pool.fetchrow(
@@ -137,10 +139,10 @@ async def get_stats_summary(
     pf_params: List[Any] = [cid]
     pf_where = ["car_id = $1"]
     if s_dt is not None:
-        pf_params.append(s_dt)
+        pf_params.append(to_utc_aware(s_dt))
         pf_where.append(f"start_date >= ${len(pf_params)}")
     if e_dt is not None:
-        pf_params.append(e_dt)
+        pf_params.append(to_utc_aware(e_dt))
         pf_where.append(f"start_date <= ${len(pf_params)}")
     park_fee_sum = await db.pool.fetchval(
         f"SELECT SUM(fee_amount) FROM app_parking_records WHERE {' AND '.join(pf_where)}",
@@ -149,10 +151,10 @@ async def get_stats_summary(
     cpf_params: List[Any] = [cid]
     cpf_where = ["c.car_id = $1"]
     if s_dt is not None:
-        cpf_params.append(s_dt)
+        cpf_params.append(to_utc_naive(s_dt))
         cpf_where.append(f"c.start_date >= ${len(cpf_params)}")
     if e_dt is not None:
-        cpf_params.append(e_dt)
+        cpf_params.append(to_utc_naive(e_dt))
         cpf_where.append(f"c.start_date <= ${len(cpf_params)}")
     charge_park_fee_sum = await db.pool.fetchval(
         f"""
@@ -170,10 +172,10 @@ async def get_stats_summary(
     c_params: List[Any] = [cid]
     c_where = ["cp.car_id = $1"]
     if s_dt is not None:
-        c_params.append(s_dt)
+        c_params.append(to_utc_naive(s_dt))
         c_where.append(f"cp.start_date >= ${len(c_params)}")
     if e_dt is not None:
-        c_params.append(e_dt)
+        c_params.append(to_utc_naive(e_dt))
         c_where.append(f"cp.start_date <= ${len(c_params)}")
     c_row = await db.pool.fetchrow(
         f"""
@@ -279,7 +281,7 @@ async def get_stats_calendar(
         rows = await db.pool.fetch(
             """
             SELECT
-                (d.start_date AT TIME ZONE $4)::date AS local_day,
+                (d.start_date AT TIME ZONE 'UTC' AT TIME ZONE $4)::date AS local_day,
                 SUM(d.distance) AS dist,
                 COUNT(*) AS trips,
                 SUM(GREATEST(0, COALESCE(d.start_rated_range_km, d.start_ideal_range_km) - COALESCE(d.end_rated_range_km, d.end_ideal_range_km))) AS range_used
@@ -290,8 +292,8 @@ async def get_stats_calendar(
             ORDER BY local_day ASC
             """,
             cid,
-            start_local.astimezone(timezone.utc),
-            end_local.astimezone(timezone.utc),
+            to_utc_naive(start_local),
+            to_utc_naive(end_local),
             settings.tz,
         )
         days = []
@@ -325,7 +327,7 @@ async def get_stats_calendar(
     rows = await db.pool.fetch(
         """
         SELECT
-            EXTRACT(MONTH FROM (d.start_date AT TIME ZONE $4))::int AS month_num,
+            EXTRACT(MONTH FROM (d.start_date AT TIME ZONE 'UTC' AT TIME ZONE $4))::int AS month_num,
             SUM(d.distance) AS dist,
             COUNT(*) AS trips,
             SUM(GREATEST(0, COALESCE(d.start_rated_range_km, d.start_ideal_range_km) - COALESCE(d.end_rated_range_km, d.end_ideal_range_km))) AS range_used
@@ -336,8 +338,8 @@ async def get_stats_calendar(
         ORDER BY month_num ASC
         """,
         cid,
-        start_local.astimezone(timezone.utc),
-        end_local.astimezone(timezone.utc),
+        to_utc_naive(start_local),
+        to_utc_naive(end_local),
         settings.tz,
     )
     by_month = {int(r["month_num"]): r for r in rows}

@@ -19,6 +19,7 @@ from app.services.analytics import (
 )
 from app.services.geo import haversine_meters
 from app.services.geocoder import AddressResolver
+from app.services.repository import to_utc_aware
 
 router = APIRouter(tags=["charges"], dependencies=[Depends(verify_bearer_token)])
 
@@ -161,8 +162,8 @@ async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
     idxs = downsample_indices(len(charge_rows), 120)
     power_series = [
         {
-            "t": max(0, int(((charge_rows[i]["date"] if charge_rows[i]["date"].tzinfo is not None else charge_rows[i]["date"].replace(tzinfo=timezone.utc)) - norm_start).total_seconds())),
-            "ts": charge_rows[i]["date"].isoformat(),
+            "t": max(0, int((to_utc_aware(charge_rows[i]["date"]) - norm_start).total_seconds())),  # type: ignore[operator]
+            "ts": to_utc_aware(charge_rows[i]["date"]).isoformat(),  # type: ignore[union-attr]
             "v": round(float(charge_rows[i]["charger_power"]), 1),
         }
         for i in idxs
@@ -170,8 +171,8 @@ async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
     ]
     battery_series = [
         {
-            "t": max(0, int(((charge_rows[i]["date"] if charge_rows[i]["date"].tzinfo is not None else charge_rows[i]["date"].replace(tzinfo=timezone.utc)) - norm_start).total_seconds())),
-            "ts": charge_rows[i]["date"].isoformat(),
+            "t": max(0, int((to_utc_aware(charge_rows[i]["date"]) - norm_start).total_seconds())),  # type: ignore[operator]
+            "ts": to_utc_aware(charge_rows[i]["date"]).isoformat(),  # type: ignore[union-attr]
             "v": int(charge_rows[i]["battery_level"]),
         }
         for i in idxs
@@ -201,8 +202,8 @@ async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
 
     return {
         "charge_id": int(row["id"]),
-        "start_date": row["start_date"].isoformat(),
-        "end_date": row["end_date"].isoformat() if row["end_date"] else None,
+        "start_date": to_utc_aware(row["start_date"]).isoformat(),  # type: ignore[union-attr]
+        "end_date": to_utc_aware(row["end_date"]).isoformat() if row["end_date"] else None,  # type: ignore[union-attr]
         "duration_min": round(float(row["duration_min"] or 0.0), 1),
         "charge_type": "超充 DC" if is_dc else "家充 AC",
         "address": addr,

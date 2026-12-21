@@ -29,6 +29,7 @@ services:
       DATABASE_PASS: ${TM_DB_PASS}
       DATABASE_NAME: ${TM_DB_NAME:-teslamate}
       DATABASE_HOST: database
+      DISABLE_MQTT: "true"
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:4000:4000"

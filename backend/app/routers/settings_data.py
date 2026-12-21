@@ -25,6 +25,7 @@ from app.services.repository import (
     local_tz,
     recalculate_station_rule_charges,
     resolve_car_id,
+    to_utc_naive,
 )
 
 router = APIRouter(tags=["settings"], dependencies=[Depends(verify_bearer_token)])
@@ -43,8 +44,8 @@ async def get_footprint(
     params: List[Any] = [cid]
     where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
     if year is not None:
-        s_dt = datetime(year, 1, 1, tzinfo=tz).astimezone(timezone.utc)
-        e_dt = datetime(year + 1, 1, 1, tzinfo=tz).astimezone(timezone.utc)
+        s_dt = to_utc_naive(datetime(year, 1, 1, tzinfo=tz))
+        e_dt = to_utc_naive(datetime(year + 1, 1, 1, tzinfo=tz))
         params.extend([s_dt, e_dt])
         where.append(f"d.start_date >= ${len(params)-1} AND d.start_date < ${len(params)}")
 
@@ -52,7 +53,7 @@ async def get_footprint(
         f"""
         SELECT
             COALESCE(SUM(d.distance), 0) AS total_distance_km,
-            COUNT(DISTINCT (d.start_date AT TIME ZONE '{settings.tz}')::date) AS active_days
+            COUNT(DISTINCT (d.start_date AT TIME ZONE 'UTC' AT TIME ZONE '{settings.tz}')::date) AS active_days
         FROM drives d
         WHERE {' AND '.join(where)}
         """,

@@ -22,6 +22,8 @@ from app.services.repository import (
     load_activity_windows,
     load_parking_geofences,
     match_parking_geofence,
+    to_utc_aware,
+    to_utc_naive,
 )
 
 router = APIRouter(tags=["parkings"], dependencies=[Depends(verify_bearer_token)])
@@ -73,10 +75,17 @@ async def get_parking_detail(parking_key: str) -> Dict[str, Any]:
         ORDER BY start_date ASC
         """,
         car_id,
-        target.start_date,
-        window_end,
+        to_utc_naive(target.start_date),
+        to_utc_naive(window_end),
     )
-    states = [StateSlice(state=r["state"], start_date=r["start_date"], end_date=r["end_date"]) for r in state_rows]
+    states = [
+        StateSlice(
+            state=r["state"],
+            start_date=to_utc_aware(r["start_date"]),  # type: ignore[arg-type]
+            end_date=to_utc_aware(r["end_date"]),
+        )
+        for r in state_rows
+    ]
     gantt = build_sleep_gantt(target.start_date, window_end, states)
 
     # Fetch climate & outside temperature samples during parking (no sentry_mode in TeslaMate positions)
@@ -88,12 +97,12 @@ async def get_parking_detail(parking_key: str) -> Dict[str, Any]:
         ORDER BY date ASC
         """,
         car_id,
-        target.start_date,
-        window_end,
+        to_utc_naive(target.start_date),
+        to_utc_naive(window_end),
     )
     pos_points = [
         PositionPoint(
-            ts=r["date"],
+            ts=to_utc_aware(r["date"]),  # type: ignore[arg-type]
             outside_temp=float(r["outside_temp"]) if r["outside_temp"] is not None else None,
             is_climate_on=bool(r["is_climate_on"]),
         )

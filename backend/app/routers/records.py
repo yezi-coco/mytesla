@@ -21,6 +21,8 @@ from app.services.repository import (
     match_parking_geofence,
     parse_period_bounds,
     resolve_car_id,
+    to_utc_aware,
+    to_utc_naive,
 )
 
 router = APIRouter(tags=["records"], dependencies=[Depends(verify_bearer_token)])
@@ -65,10 +67,10 @@ async def _fetch_drive_items(
     params: List[Any] = [car_id]
     where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
     if start_dt is not None:
-        params.append(start_dt)
+        params.append(to_utc_naive(start_dt))
         where.append(f"d.start_date >= ${len(params)}")
     if end_dt is not None:
-        params.append(end_dt)
+        params.append(to_utc_naive(end_dt))
         where.append(f"d.start_date <= ${len(params)}")
     if category in ("commute", "personal", "travel"):
         params.append(category)
@@ -127,8 +129,8 @@ async def _fetch_drive_items(
                 "type": "drive",
                 "id": f"drive_{r['id']}",
                 "drive_id": int(r["id"]),
-                "start_date": r["start_date"].isoformat(),
-                "end_date": r["end_date"].isoformat(),
+                "start_date": to_utc_aware(r["start_date"]).isoformat(),  # type: ignore[union-attr]
+                "end_date": to_utc_aware(r["end_date"]).isoformat(),  # type: ignore[union-attr]
                 "duration_min": round(float(r["duration_min"] or 0.0), 1),
                 "distance_km": round(dist, 1),
                 "efficiency_wh_km": wh_per_km,
@@ -154,10 +156,10 @@ async def _fetch_charge_items(
     params: List[Any] = [car_id]
     where = ["c.car_id = $1"]
     if start_dt is not None:
-        params.append(start_dt)
+        params.append(to_utc_naive(start_dt))
         where.append(f"c.start_date >= ${len(params)}")
     if end_dt is not None:
-        params.append(end_dt)
+        params.append(to_utc_naive(end_dt))
         where.append(f"c.start_date <= ${len(params)}")
 
     rows = await db.pool.fetch(
@@ -202,8 +204,8 @@ async def _fetch_charge_items(
                 "type": "charge",
                 "id": f"charge_{r['id']}",
                 "charge_id": int(r["id"]),
-                "start_date": r["start_date"].isoformat(),
-                "end_date": r["end_date"].isoformat() if r["end_date"] else None,
+                "start_date": to_utc_aware(r["start_date"]).isoformat(),  # type: ignore[union-attr]
+                "end_date": to_utc_aware(r["end_date"]).isoformat() if r["end_date"] else None,  # type: ignore[union-attr]
                 "is_ongoing": r["end_date"] is None,
                 "duration_min": round(float(r["duration_min"] or 0.0), 1),
                 "energy_added_kwh": round(float(r["charge_energy_added"] or 0.0), 1),
@@ -428,8 +430,8 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
 
         drive_payload = {
             "drive_id": int(row["id"]),
-            "start_date": row["start_date"].isoformat(),
-            "end_date": row["end_date"].isoformat(),
+            "start_date": to_utc_aware(row["start_date"]).isoformat(),  # type: ignore[union-attr]
+            "end_date": to_utc_aware(row["end_date"]).isoformat(),  # type: ignore[union-attr]
             "duration_min": round(float(row["duration_min"] or 0.0), 1),
             "distance_km": round(dist, 1),
             "efficiency_wh_km": wh_per_km,
@@ -482,8 +484,8 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
 
         charge_payload = {
             "charge_id": int(c_row["id"]),
-            "start_date": c_row["start_date"].isoformat(),
-            "end_date": c_row["end_date"].isoformat() if c_row["end_date"] else None,
+            "start_date": to_utc_aware(c_row["start_date"]).isoformat(),  # type: ignore[union-attr]
+            "end_date": to_utc_aware(c_row["end_date"]).isoformat() if c_row["end_date"] else None,  # type: ignore[union-attr]
             "is_ongoing": c_row["end_date"] is None,
             "duration_min": round(float(c_row["duration_min"] or 0.0), 1),
             "start_soc": int(c_row["start_battery_level"]) if c_row["start_battery_level"] is not None else None,
