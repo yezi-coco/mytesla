@@ -1,0 +1,360 @@
+"""Shared PostgreSQL query helpers against TeslaMate native schema + app_* tables."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
+
+import asyncpg
+
+from app.config import settings
+from app.services.geo import geo_cache_key, haversine_meters
+from app.services.parking import ActivityWindow
+from app.services.pricing import TariffSlot, calculate_tou_charging_cost, compute_weighted_avg_price
+
+
+def local_tz() -> ZoneInfo:
+    return ZoneInfo(settings.tz)
+
+
+async def resolve_car_id(pool: asyncpg.Pool, car_id: Optional[int] = None) -> int:
+    if car_id is not None:
+        return int(car_id)
+    found = await pool.fetchval("SELECT id FROM cars ORDER BY id ASC LIMIT 1")
+    if found is None:
+        raise ValueError("No vehicle found in TeslaMate database")
+    return int(found)
+
+
+async def get_car_efficiency(pool: asyncpg.Pool, car_id: int) -> Tuple[float, str]:
+    """Return (kwh_per_km, 'calibrated' | 'default')."""
+    eff = await pool.fetchval("SELECT efficiency FROM cars WHERE id = $1", car_id)
+    if eff is not None and float(eff) > 0:
+        return float(eff), "calibrated"
+    return float(settings.default_efficiency_kwh_per_km), "default"
+
+
+async def get_global_avg_price(pool: asyncpg.Pool, car_id: int) -> Optional[float]:
+    """Calculate weighted average electricity price across all costed charging sessions."""
+    row = await pool.fetchrow(
+        """
+        SELECT
+            SUM(cost) AS total_cost,
+            SUM(charge_energy_used) AS total_energy
+        FROM charging_processes
+        WHERE car_id = $1 AND cost IS NOT NULL AND cost >= 0
+          AND charge_energy_used IS NOT NULL AND charge_energy_used > 0
+        """,
+        car_id,
+    )
+    if not row:
+        return None
+    return compute_weighted_avg_price(
+        float(row["total_cost"]) if row["total_cost"] is not None else None,
+        float(row["total_energy"]) if row["total_energy"] is not None else None,
+    )
+
+
+async def load_activity_windows(
+    pool: asyncpg.Pool,
+    car_id: int,
+    start_dt: Optional[datetime],
+    end_dt: Optional[datetime],
+) -> List[ActivityWindow]:
+    """Load merged drives + charging_processes for parking gap derivation."""
+    drive_params: List[Any] = [car_id]
+    drive_where = ["d.car_id = $1"]
+    if start_dt is not None:
+        drive_params.append(start_dt - timedelta(days=2))
+        drive_where.append(f"d.start_date >= ${len(drive_params)}")
+    if end_dt is not None:
+        drive_params.append(end_dt + timedelta(days=1))
+        drive_where.append(f"d.start_date <= ${len(drive_params)}")
+
+    drive_rows = await pool.fetch(
+        f"""
+        SELECT
+            d.id, d.start_date, d.end_date,
+            sp.latitude AS start_lat, sp.longitude AS start_lon,
+            ep.latitude AS end_lat, ep.longitude AS end_lon,
+            sp.battery_level AS start_soc, ep.battery_level AS end_soc,
+            COALESCE(sp.rated_battery_range_km, sp.ideal_battery_range_km) AS start_range,
+            COALESCE(ep.rated_battery_range_km, ep.ideal_battery_range_km) AS end_range,
+            sp.outside_temp AS start_temp, ep.outside_temp AS end_temp,
+            ea.display_name AS end_address
+        FROM drives d
+        LEFT JOIN positions sp ON sp.id = d.start_position_id
+        LEFT JOIN positions ep ON ep.id = d.end_position_id
+        LEFT JOIN addresses ea ON ea.id = d.end_address_id
+        WHERE {' AND '.join(drive_where)}
+        ORDER BY d.start_date ASC
+        """,
+        *drive_params,
+    )
+
+    charge_params: List[Any] = [car_id]
+    charge_where = ["c.car_id = $1"]
+    if start_dt is not None:
+        charge_params.append(start_dt - timedelta(days=2))
+        charge_where.append(f"c.start_date >= ${len(charge_params)}")
+    if end_dt is not None:
+        charge_params.append(end_dt + timedelta(days=1))
+        charge_where.append(f"c.start_date <= ${len(charge_params)}")
+
+    charge_rows = await pool.fetch(
+        f"""
+        SELECT
+            c.id, c.start_date, c.end_date,
+            p.latitude AS lat, p.longitude AS lon,
+            c.start_battery_level AS start_soc, c.end_battery_level AS end_soc,
+            COALESCE(c.start_rated_range_km, c.start_ideal_range_km) AS start_range,
+            COALESCE(c.end_rated_range_km, c.end_ideal_range_km) AS end_range,
+            c.outside_temp_avg AS temp,
+            a.display_name AS address
+        FROM charging_processes c
+        LEFT JOIN positions p ON p.id = c.position_id
+        LEFT JOIN addresses a ON a.id = c.address_id
+        WHERE {' AND '.join(charge_where)}
+        ORDER BY c.start_date ASC
+        """,
+        *charge_params,
+    )
+
+    activities: List[ActivityWindow] = []
+    for r in drive_rows:
+        activities.append(
+            ActivityWindow(
+                kind="drive",
+                activity_id=int(r["id"]),
+                start_date=r["start_date"],
+                end_date=r["end_date"],
+                start_lat=float(r["start_lat"]) if r["start_lat"] is not None else None,
+                start_lon=float(r["start_lon"]) if r["start_lon"] is not None else None,
+                end_lat=float(r["end_lat"]) if r["end_lat"] is not None else None,
+                end_lon=float(r["end_lon"]) if r["end_lon"] is not None else None,
+                end_address=r["end_address"],
+                start_battery_level=int(r["start_soc"]) if r["start_soc"] is not None else None,
+                end_battery_level=int(r["end_soc"]) if r["end_soc"] is not None else None,
+                start_rated_range_km=float(r["start_range"]) if r["start_range"] is not None else None,
+                end_rated_range_km=float(r["end_range"]) if r["end_range"] is not None else None,
+                start_outside_temp=float(r["start_temp"]) if r["start_temp"] is not None else None,
+                end_outside_temp=float(r["end_temp"]) if r["end_temp"] is not None else None,
+            )
+        )
+    for r in charge_rows:
+        activities.append(
+            ActivityWindow(
+                kind="charge",
+                activity_id=int(r["id"]),
+                start_date=r["start_date"],
+                end_date=r["end_date"],
+                start_lat=float(r["lat"]) if r["lat"] is not None else None,
+                start_lon=float(r["lon"]) if r["lon"] is not None else None,
+                end_lat=float(r["lat"]) if r["lat"] is not None else None,
+                end_lon=float(r["lon"]) if r["lon"] is not None else None,
+                end_address=r["address"],
+                start_battery_level=int(r["start_soc"]) if r["start_soc"] is not None else None,
+                end_battery_level=int(r["end_soc"]) if r["end_soc"] is not None else None,
+                start_rated_range_km=float(r["start_range"]) if r["start_range"] is not None else None,
+                end_rated_range_km=float(r["end_range"]) if r["end_range"] is not None else None,
+                start_outside_temp=float(r["temp"]) if r["temp"] is not None else None,
+                end_outside_temp=float(r["temp"]) if r["temp"] is not None else None,
+            )
+        )
+    return sorted(activities, key=lambda a: a.start_date)
+
+
+async def load_parking_geofences(pool: asyncpg.Pool) -> List[Dict[str, Any]]:
+    rows = await pool.fetch("SELECT * FROM app_parking_geofences ORDER BY id ASC")
+    return [dict(r) for r in rows]
+
+
+def match_parking_geofence(
+    lat: Optional[float],
+    lon: Optional[float],
+    fences: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Return nearest parking geofence containing (lat, lon) in WGS-84."""
+    if lat is None or lon is None or not fences:
+        return None
+    best = None
+    best_dist = float("inf")
+    for fence in fences:
+        dist = haversine_meters(lat, lon, float(fence["latitude"]), float(fence["longitude"]))
+        if dist <= float(fence["radius_m"]) and dist < best_dist:
+            best_dist = dist
+            best = fence
+    return best
+
+
+def parse_tariff_slots(slots_raw: Any) -> List[TariffSlot]:
+    if isinstance(slots_raw, str):
+        try:
+            slots_raw = json.loads(slots_raw)
+        except json.JSONDecodeError:
+            return []
+    if not isinstance(slots_raw, list):
+        return []
+    out: List[TariffSlot] = []
+    for item in slots_raw:
+        if not isinstance(item, dict):
+            continue
+        out.append(
+            TariffSlot(
+                start_min=int(item.get("start_min", 0)),
+                end_min=int(item.get("end_min", 1440)),
+                energy_price=float(item.get("energy_price", 0.0)),
+                service_fee=float(item.get("service_fee", 0.0)),
+                label=str(item.get("label", "")),
+            )
+        )
+    return out
+
+
+async def compute_and_store_charge_tou_cost(
+    pool: asyncpg.Pool,
+    charge_row: Any,
+    rule_id: int,
+    slots: List[TariffSlot],
+) -> Optional[float]:
+    charge_id = int(charge_row["id"])
+    energy_used = float(charge_row["charge_energy_used"] or 0.0)
+    energy_added = float(charge_row["charge_energy_added"] or 0.0)
+    # Prefer energy drawn from meter (charge_energy_used); fall back to energy_added if absent
+    energy_kwh = energy_used if energy_used > 0 else energy_added
+    if energy_kwh <= 0 or not slots:
+        return None
+
+    sample_rows = await pool.fetch(
+        "SELECT date, charger_power FROM charges WHERE charging_process_id = $1 AND charger_power IS NOT NULL ORDER BY date ASC",
+        charge_id,
+    )
+    samples = [(r["date"], float(r["charger_power"])) for r in sample_rows]
+    cost = calculate_tou_charging_cost(
+        samples=samples,
+        total_energy_kwh=energy_kwh,
+        slots=slots,
+        tz=local_tz(),
+        start_dt=charge_row["start_date"],
+        end_dt=charge_row["end_date"],
+    )
+    if cost is None:
+        return None
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                "UPDATE charging_processes SET cost = $1 WHERE id = $2",
+                cost,
+                charge_id,
+            )
+            await conn.execute(
+                """
+                INSERT INTO app_charge_extras (charge_id, parking_fee, is_manual_cost, station_rule_id, updated_at)
+                VALUES ($1, 0.00, FALSE, $2, NOW())
+                ON CONFLICT (charge_id) DO UPDATE SET
+                    is_manual_cost = FALSE,
+                    station_rule_id = EXCLUDED.station_rule_id,
+                    updated_at = NOW()
+                WHERE app_charge_extras.is_manual_cost = FALSE
+                """,
+                charge_id,
+                rule_id,
+            )
+    return cost
+
+
+async def recalculate_station_rule_charges(pool: asyncpg.Pool, rule_id: int) -> int:
+    """Recalculate TOU cost for all completed, non-manual charges within this station rule's radius."""
+    rule = await pool.fetchrow(
+        "SELECT * FROM app_charging_station_rules WHERE id = $1 AND is_dismissed = FALSE",
+        rule_id,
+    )
+    if not rule:
+        return 0
+    slots = parse_tariff_slots(rule["slots_json"])
+    if not slots:
+        return 0
+
+    rows = await pool.fetch(
+        """
+        SELECT
+            c.id, c.start_date, c.end_date,
+            c.charge_energy_used, c.charge_energy_added,
+            p.latitude AS lat, p.longitude AS lon,
+            COALESCE(ce.is_manual_cost, FALSE) AS is_manual_cost
+        FROM charging_processes c
+        LEFT JOIN positions p ON p.id = c.position_id
+        LEFT JOIN app_charge_extras ce ON ce.charge_id = c.id
+        WHERE c.end_date IS NOT NULL
+          AND COALESCE(ce.is_manual_cost, FALSE) = FALSE
+          AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL
+        """
+    )
+    updated = 0
+    rlat, rlon, rad = float(rule["latitude"]), float(rule["longitude"]), float(rule["radius_m"])
+    for r in rows:
+        dist = haversine_meters(float(r["lat"]), float(r["lon"]), rlat, rlon)
+        if dist <= rad:
+            cost = await compute_and_store_charge_tou_cost(pool, r, int(rule["id"]), slots)
+            if cost is not None:
+                updated += 1
+    return updated
+
+
+async def load_address_cache_map(
+    pool: asyncpg.Pool,
+    coords: List[Tuple[Optional[float], Optional[float]]],
+) -> Dict[str, Tuple[str, str]]:
+    keys = list({geo_cache_key(lat, lon) for lat, lon in coords if lat is not None and lon is not None})
+    if not keys:
+        return {}
+    rows = await pool.fetch(
+        "SELECT geo_key, short_name, full_address FROM app_address_cache WHERE geo_key = ANY($1::text[])",
+        keys,
+    )
+    return {r["geo_key"]: (r["short_name"], r["full_address"]) for r in rows}
+
+
+def parse_period_bounds(
+    period: Optional[str],
+    start_date: Optional[str],
+    end_date: Optional[str],
+) -> Tuple[Optional[datetime], Optional[datetime]]:
+    """Parse period shortcuts ('today','7d','30d','week','month','year','all') into UTC bounds."""
+    tz = local_tz()
+    now_local = datetime.now(tz)
+
+    if start_date or end_date:
+        s_dt = (
+            datetime.fromisoformat(start_date).replace(tzinfo=tz).astimezone(timezone.utc)
+            if start_date
+            else None
+        )
+        if end_date:
+            parsed_e = datetime.fromisoformat(end_date)
+            if len(end_date) == 10:
+                parsed_e = parsed_e.replace(hour=23, minute=59, second=59)
+            e_dt = parsed_e.replace(tzinfo=tz).astimezone(timezone.utc)
+        else:
+            e_dt = None
+        return s_dt, e_dt
+
+    p = (period or "30d").lower()
+    if p == "all":
+        return None, None
+    if p == "today":
+        s_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif p == "7d":
+        s_local = (now_local - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    elif p == "week":
+        s_local = (now_local - timedelta(days=now_local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    elif p == "month":
+        s_local = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    elif p == "year":
+        s_local = now_local.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:  # default 30d
+        s_local = (now_local - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return s_local.astimezone(timezone.utc), now_local.astimezone(timezone.utc)

@@ -1,0 +1,53 @@
+services:
+  database:
+    image: postgres:16-alpine
+    container_name: mytesla-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${TM_DB_USER:-teslamate}
+      POSTGRES_PASSWORD: ${TM_DB_PASS}
+      POSTGRES_DB: ${TM_DB_NAME:-teslamate}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TM_DB_USER:-teslamate} -d ${TM_DB_NAME:-teslamate}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  teslamate:
+    image: teslamate/teslamate:latest
+    container_name: mytesla-collector
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ENCRYPTION_KEY: ${TM_ENCRYPTION_KEY}
+      DATABASE_USER: ${TM_DB_USER:-teslamate}
+      DATABASE_PASS: ${TM_DB_PASS}
+      DATABASE_NAME: ${TM_DB_NAME:-teslamate}
+      DATABASE_HOST: database
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:4000:4000"
+
+  mytesla-api:
+    build: ./backend
+    container_name: mytesla-api
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${TM_DB_USER:-teslamate}:${TM_DB_PASS}@database:5432/${TM_DB_NAME:-teslamate}
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN}
+      AMAP_API_KEY: ${AMAP_API_KEY:-}
+      DEFAULT_EFFICIENCY_KWH_PER_KM: ${DEFAULT_EFFICIENCY_KWH_PER_KM:-0.135}
+      GEOJSON_DIR: /app/geo
+      TZ: Asia/Shanghai
+    volumes:
+      - ./backend/geo:/app/geo:ro
+    ports:
+      - "8088:8088"

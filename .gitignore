@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+*.env.local
+
+# Persistent database data
+pgdata/
+
+# Python
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# macOS / Xcode / iOS
+.DS_Store
+ios/Config/Local.xcconfig
+ios/DerivedData/
+ios/build/
+ios/icon/
+*.xcuserstate
+*.ipa
+*.dSYM.zip
+
+# Local packages & backups
+MyTesla-Windows.zip
+*.zip
+backup_backend_*/
+*.log

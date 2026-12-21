@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyTesla 系统架构图 · v1.0.0</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0d9488;
+      --blue: #2563eb;
+      --green: #059669;
+      --amber: #d97706;
+      --violet: #6366f1;
+      --red: #dc2626;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+    }
+    body.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 24px 28px 32px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, #0d9488, #2563eb);
+      color: #fff; font-weight: 800; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 16px rgba(13, 148, 136, 0.28);
+    }
+    h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle { font-size: 12.5px; color: var(--muted); }
+    .controls { display: flex; align-items: center; gap: 8px; }
+    .search {
+      width: 220px; padding: 7px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 12.5px; outline: none;
+    }
+    .search:focus { border-color: var(--accent); }
+    .btn {
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Conclusion-first Banner */
+    .verdict {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px 20px; box-shadow: var(--shadow);
+      display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 16px; align-items: center;
+    }
+    .verdict-main { border-right: 1px solid var(--border); padding-right: 16px; }
+    .verdict-tag {
+      display: inline-block; font-size: 11px; font-weight: 700; color: var(--green);
+      background: rgba(5, 150, 105, 0.11); padding: 2px 8px; border-radius: 999px; margin-bottom: 5px;
+    }
+    .verdict-title { font-size: 14.5px; font-weight: 700; }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 15px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* Main Diagram Canvas */
+    .main-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .with-drawer { grid-template-columns: 1fr 310px; }
+    .canvas {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 20px; box-shadow: var(--shadow); position: relative;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .layers {
+      display: grid; grid-template-columns: 196px 220px 250px 1fr; gap: 16px; align-items: stretch;
+      position: relative;
+    }
+    .layer-col {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .layer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+      color: var(--muted); padding: 0 2px 6px; border-bottom: 1px dashed var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .node {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 10px 11px; cursor: pointer; transition: all 0.16s ease;
+    }
+    .node:hover, .node.active {
+      border-color: var(--accent);
+      box-shadow: 0 6px 18px rgba(13, 148, 136, 0.16);
+      transform: translateY(-1px);
+    }
+    .node.dim { opacity: 0.28; }
+    .node-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .node-desc { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .src-pill {
+      display: inline-block; margin-top: 5px; padding: 1.5px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere;
+    }
+    .badge {
+      font-size: 9.5px; font-weight: 700; padding: 1.5px 5.5px; border-radius: 999px; white-space: nowrap;
+    }
+    .b-green { background: rgba(5,150,105,.12); color: var(--green); }
+    .b-blue { background: rgba(37,99,235,.12); color: var(--blue); }
+    .b-amber { background: rgba(217,119,6,.13); color: var(--amber); }
+    .b-violet { background: rgba(99,102,241,.13); color: var(--violet); }
+    .b-red { background: rgba(220,38,38,.11); color: var(--red); }
+
+    .subgrid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .subgrid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    /* Flow Strip */
+    .flow-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .flow-step {
+      background: var(--surface-2); border-radius: 11px; padding: 8px 11px;
+      font-size: 11px; display: flex; align-items: center; gap: 8px;
+    }
+    .flow-num {
+      width: 20px; height: 20px; border-radius: 999px; background: var(--accent); color: #fff;
+      font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Security / Tunnel Bar */
+    .tunnel-bar {
+      background: linear-gradient(90deg, rgba(13,148,136,.09), rgba(37,99,235,.09));
+      border: 1px dashed rgba(13,148,136,.45); border-radius: 12px;
+      padding: 8px 14px; font-size: 11.5px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+
+    /* Side Drawer */
+    .drawer {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; box-shadow: var(--shadow); display: none; flex-direction: column; gap: 10px;
+    }
+    .drawer.open { display: flex; }
+    .drawer h2 { font-size: 15px; font-weight: 800; }
+    .drawer .src-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+      background: var(--surface-2); padding: 8px 10px; border-radius: 9px; color: var(--accent);
+      word-break: break-all;
+    }
+    .drawer ul { padding-left: 16px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
+
+    .foot {
+      display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted);
+      padding: 0 4px;
+    }
+    @media (max-width: 1100px) {
+      .layers { grid-template-columns: 1fr; }
+      .verdict { grid-template-columns: 1fr 1fr; }
+      .verdict-main { border-right: none; padding-right: 0; }
+      .flow-strip { grid-template-columns: 1fr 1fr; }
+      .with-drawer { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge">M</div>
+        <div>
+          <h1>MyTesla v1.0.0 系统架构图</h1>
+          <div class="subtitle">Archify 风格 · 结论先行 · 节点可检索并溯源源码路径（SRC）</div>
+        </div>
+      </div>
+      <div class="controls">
+        <input id="searchInput" class="search" type="search" placeholder="搜索模块 / 表名 / 文件..." />
+        <button id="themeBtn" class="btn" type="button">深浅切换</button>
+      </div>
+    </div>
+
+    <!-- Verdict Banner -->
+    <div class="verdict">
+      <div class="verdict-main">
+        <span class="verdict-tag">✓ 零订阅 · 零额外唤醒</span>
+        <div class="verdict-title">唯一由 TeslaMate 采集车辆数据，BFF 与 iOS 全程只读写本地 PostgreSQL</div>
+      </div>
+      <div>
+        <div class="kpi-label">后端服务与存储</div>
+        <div class="kpi-val">3 容器 · 7 扩展表</div>
+      </div>
+      <div>
+        <div class="kpi-label">行政边界 / 测试</div>
+        <div class="kpi-val">370 地级市 · 21 单测</div>
+      </div>
+      <div>
+        <div class="kpi-label">iOS 客户端</div>
+        <div class="kpi-val">SwiftUI · iOS 17–26+</div>
+      </div>
+    </div>
+
+    <!-- Main Diagram Grid -->
+    <div class="main-grid" id="mainGrid">
+      <div class="canvas">
+        <div class="layers">
+          <!-- Layer 1: Vehicle & Collector -->
+          <div class="layer-col">
+            <div class="layer-head"><span><i class="dot" style="background:#ef4444"></i>1. 采集层</span><span>Docker</span></div>
+
+            <div class="node" data-id="tesla">
+              <div class="node-title">Tesla 车辆 <span class="badge b-red">外部</span></div>
+              <div class="node-desc">中国区 / 全球 Fleet 流式与轮询状态数据源</div>
+              <span class="src-pill">No direct App access</span>
+            </div>
+
+            <div class="node" data-id="teslamate">
+              <div class="node-title">TeslaMate <span class="badge b-green">唯一轮询</span></div>
+              <div class="node-desc">容器 <code>mytesla-collector</code>，监听车辆行驶/充电/休眠，自动续期 Token，保障低掉电</div>
+              <span class="src-pill">docker-compose.yml</span>
+            </div>
+
+            <div class="node" data-id="amap">
+              <div class="node-title">逆地理编码 <span class="badge b-amber">可选</span></div>
+              <div class="node-desc">高德 API（可选）或 iOS 端 Apple CLGeocoder 解析中文地址并回传缓存</div>
+              <span class="src-pill">geocoder.py</span>
+            </div>
+
+            <div class="node" data-id="geojson">
+              <div class="node-title">城市边界索引 <span class="badge b-blue">370 城</span></div>
+              <div class="node-desc">预处理 WGS-84 地级市多边形（含 sample 兜底），用于足迹点亮与射线判定</div>
+              <span class="src-pill">china_cities.geojson</span>
+            </div>
+          </div>
+
+          <!-- Layer 2: Database -->
+          <div class="layer-col">
+            <div class="layer-head"><span><i class="dot" style="background:#2563eb"></i>2. 存储层</span><span>PG 16</span></div>
+
+            <div class="node" data-id="pg_native">
+              <div class="node-title">TeslaMate 原生表 <span class="badge b-blue">只读</span></div>
+              <div class="node-desc"><code>cars</code> · <code>drives</code> · <code>positions</code> · <code>charging_processes</code> · <code>charges</code> · <code>states</code></div>
+              <span class="src-pill">Zero FK locks</span>
+            </div>
+
+            <div class="node" data-id="pg_app">
+              <div class="node-title">MyTesla 扩展表 <span class="badge b-violet">7 张</span></div>
+              <div class="node-desc">
+                <code>app_drive_tags</code> (通勤/个人/旅游)<br/>
+                <code>app_parking_geofences</code><br/>
+                <code>app_parking_records</code><br/>
+                <code>app_charging_station_rules</code><br/>
+                <code>app_charge_extras</code><br/>
+                <code>app_address_cache</code><br/>
+                <code>app_drive_elevation_cache</code>
+              </div>
+              <span class="src-pill">backend/app/db.py</span>
+            </div>
+
+            <div class="node" data-id="backup">
+              <div class="node-title">备份与隔离 <span class="badge b-green">持久化</span></div>
+              <div class="node-desc"><code>./pgdata</code> 挂载卷 + <code>backup_db.ps1</code> 定时备份；无硬外键不影响 TeslaMate 迁移</div>
+              <span class="src-pill">windows/backup_db.ps1</span>
+            </div>
+          </div>
+
+          <!-- Layer 3: FastAPI Backend -->
+          <div class="layer-col">
+            <div class="layer-head"><span><i class="dot" style="background:#0d9488"></i>3. BFF API</span><span>:8088</span></div>
+
+            <div class="node" data-id="auth">
+              <div class="node-title">鉴权与入口 <span class="badge b-amber">Bearer</span></div>
+              <div class="node-desc"><code>mytesla-api</code> 启动等待 PG 就绪并执行幂等 DDL/迁移，全路由校验 API Token</div>
+              <span class="src-pill">app/main.py · auth.py</span>
+            </div>
+
+            <div class="node" data-id="routers">
+              <div class="node-title">7 大业务路由 <span class="badge b-blue">/api/v1</span></div>
+              <div class="node-desc">
+                <code>system</code> · <code>records</code> · <code>drives</code><br/>
+                <code>parkings</code> · <code>charges</code> · <code>stats</code><br/>
+                <code>settings_data</code>
+              </div>
+              <span class="src-pill">backend/app/routers/</span>
+            </div>
+
+            <div class="node" data-id="engines">
+              <div class="node-title">核心计算引擎 <span class="badge b-green">纯 stdlib</span></div>
+              <div class="node-desc">
+                • 24h 分时充电计费 &amp; 回算<br/>
+                • 停车围栏结算 &amp; 包月调度<br/>
+                • 32 段功率映射 / 加热区间<br/>
+                • <code>LEAD()</code> 窗口函数动能回收
+              </div>
+              <span class="src-pill">services/pricing·analytics</span>
+            </div>
+
+            <div class="node" data-id="scheduler">
+              <div class="node-title">后台结算任务 <span class="badge b-violet">Sweeper</span></div>
+              <div class="node-desc"><code>GeofenceParkingSweeper</code> 自动结算围栏内驻车（含当月包月与已完成充电）</div>
+              <span class="src-pill">services/scheduler.py</span>
+            </div>
+          </div>
+
+          <!-- Layer 4: SwiftUI iOS App -->
+          <div class="layer-col">
+            <div class="layer-head"><span><i class="dot" style="background:#6366f1"></i>4. iOS 客户端（SwiftUI · 浅色 · iOS 26 Liquid Glass）</span><span>3 Tabs</span></div>
+
+            <div class="subgrid-3">
+              <div class="node" data-id="tab_records">
+                <div class="node-title">Tab 1 · 记录</div>
+                <div class="node-desc">最近行程/充电卡、常去站分时提醒、按天分组懒加载时间轴、批量分类打标</div>
+                <span class="src-pill">RecordsHomeView.swift</span>
+              </div>
+              <div class="node" data-id="tab_stats">
+                <div class="node-title">Tab 2 · 统计</div>
+                <div class="node-desc">分类里程占比条、能耗 6 格、充电与单公里成本 6 格、周一首日底部锚定日历</div>
+                <span class="src-pill">StatsSummaryView.swift</span>
+              </div>
+              <div class="node" data-id="tab_settings">
+                <div class="node-title">Tab 3 · 设置</div>
+                <div class="node-desc">连接服务/演示模式、足迹地图、多停车围栏、常驻展开 24h 充电站图、分类计数</div>
+                <span class="src-pill">SettingsHomeView.swift</span>
+              </div>
+            </div>
+
+            <div class="subgrid-3">
+              <div class="node" data-id="detail_drive">
+                <div class="node-title">行程详情 <span class="badge b-blue">3 图</span></div>
+                <div class="node-desc">速度轨迹地图 + 等高 Bento 卡 + 速度/功率/海拔联动图 + 分享海报</div>
+                <span class="src-pill">DriveDetailView.swift</span>
+              </div>
+              <div class="node" data-id="detail_charge">
+                <div class="node-title">充电详情 <span class="badge b-green">方案 A</span></div>
+                <div class="node-desc">站点地图 + 32 段功率着色电量条 + 极简双栏费用卡 + 功率/电量加热双图</div>
+                <span class="src-pill">ChargeDetailView.swift</span>
+              </div>
+              <div class="node" data-id="detail_parking">
+                <div class="node-title">停车详情 <span class="badge b-blue">含地图</span></div>
+                <div class="node-desc">蓝色 P 定位地图（支持隐私模糊）+ 3 泳道休眠甘特图 + 静止损耗与改费</div>
+                <span class="src-pill">ParkingDetailView.swift</span>
+              </div>
+            </div>
+
+            <div class="subgrid-2">
+              <div class="node" data-id="ios_core">
+                <div class="node-title">状态与网络缓存 <span class="badge b-violet">@Observable</span></div>
+                <div class="node-desc"><code>AppState</code> 跨页修订同步 · <code>APIClient</code> 非主线程解码 · <code>LocalDiskCache</code> actor 预载最近行程/充电消除跳动</div>
+                <span class="src-pill">Core/Cache · Core/Network</span>
+              </div>
+              <div class="node" data-id="ios_geo">
+                <div class="node-title">坐标与隐私隔离 <span class="badge b-amber">Local Config</span></div>
+                <div class="node-desc"><code>WGS-84 ↔ GCJ-02</code> 双向纠偏 · <code>Local.xcconfig</code> 隔离签名 · 公开仓库全量使用上海公共地标演示数据</div>
+                <span class="src-pill">CoordTransform · Config/</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tunnel Bar -->
+        <div class="tunnel-bar">
+          <span>🔒 私有加密传输链路：<strong>Tailscale / 局域网 / HTTPS 反代</strong> → 仅放行 <code>100.64.0.0/10</code> 访问 TCP <code>8088</code>，不暴露公网端口</span>
+          <span>📦 分发方式：Xcode 直连调试 / <code>build_unsigned_ipa.sh</code> → SideStore 免费自签（单 App ID）</span>
+        </div>
+
+        <!-- Data Flow Strip -->
+        <div class="flow-strip">
+          <div class="flow-step"><span class="flow-num">1</span><span>TeslaMate 按低唤醒策略写入 <code>PostgreSQL 16</code></span></div>
+          <div class="flow-step"><span class="flow-num">2</span><span>Sweeper 自动匹配围栏包月 &amp; 分时充电规则结算</span></div>
+          <div class="flow-step"><span class="flow-num">3</span><span>FastAPI 经 <code>Bearer</code> 鉴权输出聚合 JSON</span></div>
+          <div class="flow-step"><span class="flow-num">4</span><span>iOS 先渲染本地缓存，再平滑刷新并做 GCJ-02 纠偏</span></div>
+        </div>
+      </div>
+
+      <!-- Node Inspector Drawer -->
+      <aside class="drawer" id="drawer">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 id="drawerTitle">节点详情</h2>
+          <button class="btn" id="closeDrawer" type="button" style="padding:3px 9px;">×</button>
+        </div>
+        <div class="src-box" id="drawerSrc"></div>
+        <p id="drawerDesc" style="font-size:12.5px; color:var(--text);"></p>
+        <ul id="drawerBullets"></ul>
+      </aside>
+    </div>
+
+    <div class="foot">
+      <span>MyTesla Personal Self-Hosted Architecture · 点击任意模块卡片查看源码路径与职责</span>
+      <span>Data Sovereignty: 100% Self-Hosted · WGS-84 Storage / GCJ-02 Display</span>
+    </div>
+  </div>
+
+  <script>
+    const NODE_DETAILS = {
+      tesla: {
+        title: 'Tesla 车辆',
+        src: 'External Fleet API (via TeslaMate only)',
+        desc: '车辆状态、轨迹与充电采样唯一入口，严禁 BFF 或 iOS 直接调用车辆 API。',
+        bullets: ['支持中国区（+86）与全球账号', '休眠期间零主动唤醒请求']
+      },
+      teslamate: {
+        title: 'TeslaMate 数据采集器',
+        src: 'docker-compose.yml (service: teslamate / mytesla-collector)',
+        desc: '负责 Token 加密存储、自动续期与车辆行驶/充电/休眠状态入库。',
+        bullets: ['推荐 Time to Try Sleeping = 12~15 min', '地库不锁车可开启 Allow sleeping when unlocked', '端口仅绑定 127.0.0.1:4000']
+      },
+      amap: {
+        title: '逆地理编码服务',
+        src: 'backend/app/services/geocoder.py · ios/MyTesla/Core/Geo/ReverseGeocoderService.swift',
+        desc: '将经纬度解析为可读中文地址，并缓存到 app_address_cache 表避免重复调用。',
+        bullets: ['可选配置 AMAP_API_KEY', '未配置时自动回退 iPhone 端 Apple CLGeocoder']
+      },
+      geojson: {
+        title: '中国地级市行政边界',
+        src: 'backend/geo/china_cities.geojson · backend/app/services/geo.py',
+        desc: '内置 370 个地级市边界（GCJ-02 → WGS-84 预处理），启动时加载内存索引。',
+        bullets: ['支持足迹点亮与行政区射线判定', '附 china_cities_sample.geojson (17城) 兜底']
+      },
+      pg_native: {
+        title: 'TeslaMate 原生表（只读）',
+        src: 'cars · drives · positions · charging_processes · charges · states',
+        desc: 'MyTesla API 只做查询读取（除人工录入充电费用写入 charging_processes.cost），不改原生表结构。',
+        bullets: ['所有扩展表不设原生表硬外键', '不影响 TeslaMate 后续 Ecto 数据库迁移']
+      },
+      pg_app: {
+        title: '7 张 app_* 扩展表',
+        src: 'backend/app/db.py (APP_TABLES_DDL & APP_MIGRATIONS_SQL)',
+        desc: '保存用户分类、停车围栏、手动费用、分时充电规则、地址缓存与海拔缓存。',
+        bullets: ['app_drive_tags: commute / personal / travel', 'app_charging_station_rules: 24h 分时单价', 'app_charge_extras: 额外停车费与人工标记']
+      },
+      backup: {
+        title: '持久化与定时备份',
+        src: 'docker-compose.yml (./pgdata) · windows/backup_db.ps1',
+        desc: '数据卷本地持久化，通过计划任务每周自动 pg_dump 备份。',
+        bullets: ['升级后端仅执行 --no-deps mytesla-api', '严禁执行 docker compose down -v']
+      },
+      auth: {
+        title: 'FastAPI 入口与 Bearer 鉴权',
+        src: 'backend/app/main.py · backend/app/auth.py',
+        desc: '应用启动时加载 CityIndex、连接 PG、执行幂等建表/迁移并拉起后台 Sweeper。',
+        bullets: ['全接口校验 Authorization: Bearer <API_AUTH_TOKEN>', '版本对齐 v1.0.0']
+      },
+      routers: {
+        title: '7 个 REST 路由模块',
+        src: 'backend/app/routers/{system,records,drives,parkings,charges,stats,settings_data}.py',
+        desc: '为 iOS 客户端提供聚合视图、分页时间轴、详情曲线与 CRUD 配置能力。',
+        bullets: ['记录 ID 增加 drive_/charge_/parking_ 前缀避免冲突', '自动探测 TeslaMate 可选列（如 battery_heater_on）']
+      },
+      engines: {
+        title: '核心计算与分析引擎',
+        src: 'backend/app/services/{analytics,pricing,parking}.py',
+        desc: '纯 Python 标准库 + SQL 窗口函数实现高精度计算。',
+        bullets: ['24h 跨时段分时充电计费与历史回算', '32 段电量横条功率插值 & 加热区间合并', '统计页 LEAD() 单条 SQL 计算动能回收']
+      },
+      scheduler: {
+        title: '后台围栏与充电结算器',
+        src: 'backend/app/services/scheduler.py',
+        desc: '周期性扫描未人工覆盖的驻车与充电记录，自动套用围栏与分时规则。',
+        bullets: ['包月围栏每月首停计费一次', '修改围栏或保存电价规则后立即触发重算']
+      },
+      tab_records: {
+        title: '记录 Tab',
+        src: 'ios/MyTesla/Features/Records/RecordsHomeView.swift',
+        desc: '最近行程/最近充电双卡片、常去站电价提醒横幅、按天分组懒加载混合时间轴。',
+        bullets: ['统一 20×20 类型图标', '已明确计费胶囊自动隐藏铅笔图标', '支持多选批量打标：通勤/个人/旅游']
+      },
+      tab_stats: {
+        title: '统计 Tab',
+        src: 'ios/MyTesla/Features/Stats/{StatsSummaryView,StatsCalendarView}.swift',
+        desc: '默认统计近 30 天，支持切换周一首日的底部锚定日历视图与海报分享。',
+        bullets: ['概览新增行程分类里程占比条', '用车与能耗 / 成本与充电各 6 格对称指标', '单公里成本 ¥/km 直观显示']
+      },
+      tab_settings: {
+        title: '设置 Tab',
+        src: 'ios/MyTesla/Features/Settings/{SettingsHomeView,ChargingStationListView,GeofenceListView,FootprintView}.swift',
+        desc: '连接配置、多车切换、足迹地图、围栏计费、常驻展开充电站与分类计数。',
+        bullets: ['充电站常驻展开 24h 彩色柱状图 + 左滑编辑/删除', '我的足迹渲染 370 城高精度行政边界']
+      },
+      detail_drive: {
+        title: '行程详情页',
+        src: 'ios/MyTesla/Features/Records/DriveDetailView.swift',
+        desc: '顶部速度着色轨迹地图 + 等高对齐 Bento 卡 + 速度/功率/海拔 3 图联动拖拽。',
+        bullets: ['已移除冗余电量曲线与温度曲线', '支持生成带轨迹快照的分享海报']
+      },
+      detail_charge: {
+        title: '充电详情页（方案 A）',
+        src: 'ios/MyTesla/Features/Records/ChargeDetailView.swift',
+        desc: '顶部站点地图（支持隐私模糊）+ 32 段按功率深浅着色的电量横条 + 极简双栏费用卡。',
+        bullets: ['右上角直达分时计价规则编辑', '功率/电量双图叠加电池加热橙色区间条']
+      },
+      detail_parking: {
+        title: '停车详情页',
+        src: 'ios/MyTesla/Features/Records/ParkingDetailView.swift',
+        desc: '与行程/充电详情风格统一的顶部蓝色 P 地图 + 3 泳道休眠甘特图 + 静止损耗。',
+        bullets: ['支持隐私模式一键模糊地图与隐藏地点', '支持手动修改停车费用']
+      },
+      ios_core: {
+        title: '状态管理与本地缓存',
+        src: 'ios/MyTesla/App/AppState.swift · Core/Cache/LocalDiskCache.swift · Core/Network/APIClient.swift',
+        desc: '@Observable 状态驱动 + actor 异步磁盘缓存 + 非主线程 JSON 解码。',
+        bullets: ['recent_summary 同时缓存最近行程与最近充电，消除首屏跳动', '跨 Tab revision 联动刷新']
+      },
+      ios_geo: {
+        title: '坐标纠偏与本地签名隔离',
+        src: 'ios/MyTesla/Core/Geo/CoordTransform.swift · ios/Config/Base.xcconfig',
+        desc: '后端存 WGS-84，iOS 显示前转 GCJ-02；签名信息隔离在本地 Local.xcconfig。',
+        bullets: ['Local.xcconfig 已被 .gitignore 忽略', 'Demo Mode 使用 100% 匿名化上海公共地标数据']
+      }
+    };
+
+    const grid = document.getElementById('mainGrid');
+    const drawer = document.getElementById('drawer');
+    const searchInput = document.getElementById('searchInput');
+
+    document.querySelectorAll('.node').forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.getAttribute('data-id');
+        const info = NODE_DETAILS[id];
+        if (!info) return;
+        document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('drawerTitle').textContent = info.title;
+        document.getElementById('drawerSrc').textContent = 'SRC: ' + info.src;
+        document.getElementById('drawerDesc').textContent = info.desc;
+        document.getElementById('drawerBullets').innerHTML = info.bullets.map(b => `<li>${b}</li>`).join('');
+        drawer.classList.add('open');
+        grid.classList.add('with-drawer');
+      });
+    });
+
+    document.getElementById('closeDrawer').addEventListener('click', () => {
+      drawer.classList.remove('open');
+      grid.classList.remove('with-drawer');
+      document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+    });
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+    });
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      document.querySelectorAll('.node').forEach(n => {
+        if (!q) {
+          n.classList.remove('dim');
+          return;
+        }
+        const hit = n.textContent.toLowerCase().includes(q);
+        n.classList.toggle('dim', !hit);
+      });
+    });
+  </script>
+</body>
+</html>

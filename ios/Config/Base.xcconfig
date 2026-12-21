@@ -1,0 +1,5 @@
+// Default public build settings — override locally in Local.xcconfig (gitignored).
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = com.example.mytesla
+
+#include? "Local.xcconfig"

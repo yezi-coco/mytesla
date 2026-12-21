@@ -1,0 +1,135 @@
+import Foundation
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class AppState {
+    var serverBaseURL: String {
+        didSet {
+            UserDefaults.standard.set(serverBaseURL, forKey: Keys.serverBaseURL)
+            apiClient.baseURL = serverBaseURL
+        }
+    }
+
+    var apiToken: String {
+        didSet {
+            UserDefaults.standard.set(apiToken, forKey: Keys.apiToken)
+            apiClient.apiToken = apiToken
+        }
+    }
+
+    var isDemoMode: Bool {
+        didSet {
+            UserDefaults.standard.set(isDemoMode, forKey: Keys.isDemoMode)
+            apiClient.isDemoMode = isDemoMode
+        }
+    }
+
+    var selectedCarId: Int? {
+        didSet {
+            if let id = selectedCarId {
+                UserDefaults.standard.set(id, forKey: Keys.selectedCarId)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Keys.selectedCarId)
+            }
+            apiClient.selectedCarId = selectedCarId
+        }
+    }
+
+    var cars: [CarItem] = []
+    var health: HealthResponse?
+    var selectedTab: AppTab = .records
+    var hideTabBar: Bool = false
+    var sessionVersion: Int = 0
+    var statsRevision: Int = 0
+    var recordsRevision: Int = 0
+
+    @ObservationIgnored let apiClient: APIClient
+    @ObservationIgnored private var isRefreshingMetadata = false
+    @ObservationIgnored private var lastMetadataRefreshAt: Date?
+
+    private enum Keys {
+        static let serverBaseURL = "mytesla.serverBaseURL"
+        static let apiToken = "mytesla.apiToken"
+        static let isDemoMode = "mytesla.isDemoMode"
+        static let selectedCarId = "mytesla.selectedCarId"
+    }
+
+    init() {
+        let savedURL = UserDefaults.standard.string(forKey: Keys.serverBaseURL) ?? ""
+        let savedToken = UserDefaults.standard.string(forKey: Keys.apiToken) ?? ""
+        let savedDemo = UserDefaults.standard.bool(forKey: Keys.isDemoMode)
+        let rawCar = UserDefaults.standard.integer(forKey: Keys.selectedCarId)
+        let savedCarId: Int? = rawCar > 0 ? rawCar : nil
+
+        self.serverBaseURL = savedURL
+        self.apiToken = savedToken
+        self.isDemoMode = savedDemo
+        self.selectedCarId = savedCarId
+        self.apiClient = APIClient(baseURL: savedURL, apiToken: savedToken, isDemoMode: savedDemo, selectedCarId: savedCarId)
+    }
+
+    var isConfigured: Bool {
+        isDemoMode || !serverBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var selectedCarName: String {
+        if let cid = selectedCarId, let car = cars.first(where: { $0.id == cid }) {
+            return car.name
+        }
+        return cars.first?.name ?? (isDemoMode ? "MyTesla Model Y" : "未连接车辆")
+    }
+
+    func notifyStatsChanged() {
+        statsRevision += 1
+    }
+
+    func notifyRecordsChanged() {
+        recordsRevision += 1
+    }
+
+    func setLegacyTabBarHidden(_ hidden: Bool) {
+        if #unavailable(iOS 26.0) {
+            hideTabBar = hidden
+        }
+    }
+
+    func applyLiveConnection(baseURL: String, token: String, health: HealthResponse) {
+        self.isDemoMode = false
+        self.serverBaseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.apiToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.health = health
+        self.lastMetadataRefreshAt = nil
+        self.sessionVersion += 1
+    }
+
+    func enterDemoMode() {
+        self.isDemoMode = true
+        self.health = MockDataProvider.shared.health()
+        self.cars = MockDataProvider.shared.cars
+        self.selectedCarId = cars.first?.id
+        self.lastMetadataRefreshAt = nil
+        self.sessionVersion += 1
+    }
+
+    func refreshSystemMetadata(force: Bool = false) async {
+        guard isConfigured, !isRefreshingMetadata else { return }
+        if !force, let last = lastMetadataRefreshAt, Date().timeIntervalSince(last) < 3.0 {
+            return
+        }
+        isRefreshingMetadata = true
+        defer { isRefreshingMetadata = false }
+
+        if let h = try? await apiClient.healthCheck() {
+            self.health = h
+        }
+        if let list = try? await apiClient.fetchCars() {
+            self.cars = list
+            if selectedCarId == nil || !list.contains(where: { $0.id == selectedCarId }) {
+                selectedCarId = list.first?.id
+            }
+        }
+        self.lastMetadataRefreshAt = Date()
+    }
+}

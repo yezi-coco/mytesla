@@ -1,0 +1,537 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		9B93D3763AC8A17F3F356C45 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 03DFA89E14EA69CFB3EEA712 /* Assets.xcassets */; };
+		3A3229C0E857DD258302B9BB /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B702A35C56CEEB5A93994C23 /* AppState.swift */; };
+		D4E526EB3328080483F75DB0 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54945A0325AAF5076D38E779 /* MainTabView.swift */; };
+		0C673A744112C15FA99321FC /* MyTeslaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A6349E419D1B4CD1E69F3D /* MyTeslaApp.swift */; };
+		1539EBF26E9E966A4CC85AFD /* FeeEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 139C1B790D47B92BEE0CBFA0 /* FeeEditSheet.swift */; };
+		620C9F8F8789C6253B45FE84 /* FootprintMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 172BA5E2AF1571B081250A01 /* FootprintMapView.swift */; };
+		48A4709121149FA1EB3C013F /* GeofenceMapPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905279C5BD7F096B42F0B447 /* GeofenceMapPicker.swift */; };
+		C9C40B59D4B80FF705CA87DD /* ModelYSilhouetteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F596C084D68806ECCDFAD15F /* ModelYSilhouetteView.swift */; };
+		7B04BD77AEFFE687A48B61F4 /* RouteMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB0A2CCB34D3C9F5BC8C5B6 /* RouteMapView.swift */; };
+		57625D907E859974726D705B /* RouteSnapshotView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B65279477CB5DDCA93F32F87 /* RouteSnapshotView.swift */; };
+		E4DFA5E0E3AEA374D209EE83 /* LocalDiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03907163E86C18DD527D3066 /* LocalDiskCache.swift */; };
+		3449B21B7B86E3F59460DCDC /* GlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38FBE4765794B94B17DE0885 /* GlassComponents.swift */; };
+		4C576D3B1FF9D7E826894852 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883CF3320AF1413FF9C55BD6 /* Theme.swift */; };
+		33EC8760AC433AC275959937 /* CoordTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F39CD917AD3364C31167648 /* CoordTransform.swift */; };
+		8827D498E209EEC70ADC3C69 /* ReverseGeocoderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4589FD7B5671193B1A20C4 /* ReverseGeocoderService.swift */; };
+		B74FF950F702F65AF33858AA /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E139F8541CE89A4BD86D55F8 /* APIClient.swift */; };
+		2A052DB4B368DEECD7612133 /* MockDataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63BFFC15296B29327648C698 /* MockDataProvider.swift */; };
+		4CE680A080C6EAC9630662A1 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F78509CEB4921AF1FE592C4 /* Formatters.swift */; };
+		984EA8A974D5F304A1094702 /* PhotoSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A62EE0B5700483A0C6C8DCD /* PhotoSaver.swift */; };
+		7036466151CE435A16FD3EB9 /* SwipeBackSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB1A48611FB6B5533B3294A /* SwipeBackSupport.swift */; };
+		004442A4F9C0C0E6FE20F3F8 /* BatchCategorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E171358CB422AD7F8F41453 /* BatchCategorySheet.swift */; };
+		5A3C43E17F09E72C121BEA38 /* ChargeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BD20318B33C6E8220F42DD /* ChargeDetailView.swift */; };
+		CE4C5C0BB0600EBB977C5677 /* DriveDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2AC69737731CD0E42025E73 /* DriveDetailView.swift */; };
+		823553D145E562280F5550D4 /* DriveShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29D424F52BD53A569CB171AB /* DriveShareSheet.swift */; };
+		BD337E6ABC5E3539A0B798E0 /* ParkingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9182E518FF13A6245D21A5DD /* ParkingDetailView.swift */; };
+		517B2D700FBD155A94BA3C37 /* RecordsFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE55E6F60EC76877F1AAA04 /* RecordsFilterSheet.swift */; };
+		128446C0622A0EF9B9241D19 /* RecordsHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D1B27B6E983C9DF36CAA1B /* RecordsHomeView.swift */; };
+		06EF3DA7F97320FE492B4C7E /* RecordsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDEA7D3B98FB75722E0232B /* RecordsViewModel.swift */; };
+		10C823274C10C8BE9733F6AE /* CategoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8DF7B13F003C39D3F4E1BF9 /* CategoriesView.swift */; };
+		BEFC742517646268E10613A8 /* ChargingStationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A6F2788E0F0C79A54FBAB8E /* ChargingStationListView.swift */; };
+		497D5BAB74E4981625EECDB8 /* ChargingStationRuleEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE02B179108DED000CB7AA1 /* ChargingStationRuleEditSheet.swift */; };
+		FC18BFC8B3F084D6FD7C0AA0 /* ConnectionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C893B731086DEABE90A5FCC /* ConnectionSettingsView.swift */; };
+		BA7CCA0188DDC3C2E3872D5E /* FootprintView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CAF915BD33825A06474CCFE /* FootprintView.swift */; };
+		E687594CCC453830FE9FE55D /* GeofenceEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99276FB0F55C2E358CB23511 /* GeofenceEditView.swift */; };
+		157C5155802FDDF9A4E663AD /* GeofenceListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E87BA88AC4E5A82A5ECB341 /* GeofenceListView.swift */; };
+		7CA4FB79B622CD417B8E63D2 /* SettingsHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9A7BCFE3581124C11282C0 /* SettingsHomeView.swift */; };
+		842AE41E6CF739927086912B /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76EB2B7506DC293EE4629C44 /* SettingsViewModel.swift */; };
+		781C0706D7E1CEC4D09133D2 /* CalendarShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1716663B0D964F3D48A35875 /* CalendarShareSheet.swift */; };
+		A3C3F9959F672C83BD945759 /* QuickParkingFeeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA7AE02CDB84D419FB881BBD /* QuickParkingFeeSheet.swift */; };
+		480F632526FED650E5509E75 /* StatsCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76E523C067BB14B0B64360C3 /* StatsCalendarView.swift */; };
+		A4DE91D36CF209C0D7DB83C4 /* StatsContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C651005ABC871F1D6F3E29A5 /* StatsContainerView.swift */; };
+		2E55F4C11BA09289BEF4E1EE /* StatsDateFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485A0437CC06D5DE829D0AB5 /* StatsDateFilterSheet.swift */; };
+		120CD638031960604ADE6B06 /* StatsSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5181F0E3A4BD1F52E76223 /* StatsSummaryView.swift */; };
+		52AFC3A585874CDC85C5B6C5 /* StatsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C419F50AE2BA9D79AA1556A /* StatsViewModel.swift */; };
+		6B2F7911E2EA80476AD8CE53 /* DetailModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BCE6B4D238B83498BAD7BC2 /* DetailModels.swift */; };
+		5AD83CFB96821185CDD05986 /* RecordModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B19CC492CF5A3A8194BA323 /* RecordModels.swift */; };
+		4CF8640011D55F9C6879EFB2 /* SettingsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 362A4F152B8EC05943712DEF /* SettingsModels.swift */; };
+		83C7C3C3BF4BE9EF5765B307 /* StatsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DDD9E3BFBB37C912EFBFA6D /* StatsModels.swift */; };
+		5615419A8995955C1E3B942A /* SystemModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3458FCF040F1FF75A969A7A /* SystemModels.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		08C917BF973377B4AEB20CBA /* MyTesla.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyTesla.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		03DFA89E14EA69CFB3EEA712 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2ABD0078B408474A90A0BDA5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7D2BAC134E90D342D7B6CC38 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Base.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		B702A35C56CEEB5A93994C23 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState.swift"; sourceTree = "<group>"; };
+		54945A0325AAF5076D38E779 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainTabView.swift"; sourceTree = "<group>"; };
+		91A6349E419D1B4CD1E69F3D /* MyTeslaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MyTeslaApp.swift"; sourceTree = "<group>"; };
+		139C1B790D47B92BEE0CBFA0 /* FeeEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FeeEditSheet.swift"; sourceTree = "<group>"; };
+		172BA5E2AF1571B081250A01 /* FootprintMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FootprintMapView.swift"; sourceTree = "<group>"; };
+		905279C5BD7F096B42F0B447 /* GeofenceMapPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeofenceMapPicker.swift"; sourceTree = "<group>"; };
+		F596C084D68806ECCDFAD15F /* ModelYSilhouetteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelYSilhouetteView.swift"; sourceTree = "<group>"; };
+		3CB0A2CCB34D3C9F5BC8C5B6 /* RouteMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RouteMapView.swift"; sourceTree = "<group>"; };
+		B65279477CB5DDCA93F32F87 /* RouteSnapshotView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RouteSnapshotView.swift"; sourceTree = "<group>"; };
+		03907163E86C18DD527D3066 /* LocalDiskCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocalDiskCache.swift"; sourceTree = "<group>"; };
+		38FBE4765794B94B17DE0885 /* GlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassComponents.swift"; sourceTree = "<group>"; };
+		883CF3320AF1413FF9C55BD6 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme.swift"; sourceTree = "<group>"; };
+		0F39CD917AD3364C31167648 /* CoordTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoordTransform.swift"; sourceTree = "<group>"; };
+		AF4589FD7B5671193B1A20C4 /* ReverseGeocoderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReverseGeocoderService.swift"; sourceTree = "<group>"; };
+		E139F8541CE89A4BD86D55F8 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIClient.swift"; sourceTree = "<group>"; };
+		63BFFC15296B29327648C698 /* MockDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MockDataProvider.swift"; sourceTree = "<group>"; };
+		0F78509CEB4921AF1FE592C4 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Formatters.swift"; sourceTree = "<group>"; };
+		0A62EE0B5700483A0C6C8DCD /* PhotoSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoSaver.swift"; sourceTree = "<group>"; };
+		ADB1A48611FB6B5533B3294A /* SwipeBackSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SwipeBackSupport.swift"; sourceTree = "<group>"; };
+		3E171358CB422AD7F8F41453 /* BatchCategorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BatchCategorySheet.swift"; sourceTree = "<group>"; };
+		16BD20318B33C6E8220F42DD /* ChargeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChargeDetailView.swift"; sourceTree = "<group>"; };
+		D2AC69737731CD0E42025E73 /* DriveDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DriveDetailView.swift"; sourceTree = "<group>"; };
+		29D424F52BD53A569CB171AB /* DriveShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DriveShareSheet.swift"; sourceTree = "<group>"; };
+		9182E518FF13A6245D21A5DD /* ParkingDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ParkingDetailView.swift"; sourceTree = "<group>"; };
+		3CE55E6F60EC76877F1AAA04 /* RecordsFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordsFilterSheet.swift"; sourceTree = "<group>"; };
+		46D1B27B6E983C9DF36CAA1B /* RecordsHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordsHomeView.swift"; sourceTree = "<group>"; };
+		0BDEA7D3B98FB75722E0232B /* RecordsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordsViewModel.swift"; sourceTree = "<group>"; };
+		D8DF7B13F003C39D3F4E1BF9 /* CategoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CategoriesView.swift"; sourceTree = "<group>"; };
+		6A6F2788E0F0C79A54FBAB8E /* ChargingStationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChargingStationListView.swift"; sourceTree = "<group>"; };
+		ECE02B179108DED000CB7AA1 /* ChargingStationRuleEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChargingStationRuleEditSheet.swift"; sourceTree = "<group>"; };
+		4C893B731086DEABE90A5FCC /* ConnectionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConnectionSettingsView.swift"; sourceTree = "<group>"; };
+		0CAF915BD33825A06474CCFE /* FootprintView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FootprintView.swift"; sourceTree = "<group>"; };
+		99276FB0F55C2E358CB23511 /* GeofenceEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeofenceEditView.swift"; sourceTree = "<group>"; };
+		4E87BA88AC4E5A82A5ECB341 /* GeofenceListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeofenceListView.swift"; sourceTree = "<group>"; };
+		FA9A7BCFE3581124C11282C0 /* SettingsHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsHomeView.swift"; sourceTree = "<group>"; };
+		76EB2B7506DC293EE4629C44 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsViewModel.swift"; sourceTree = "<group>"; };
+		1716663B0D964F3D48A35875 /* CalendarShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CalendarShareSheet.swift"; sourceTree = "<group>"; };
+		BA7AE02CDB84D419FB881BBD /* QuickParkingFeeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuickParkingFeeSheet.swift"; sourceTree = "<group>"; };
+		76E523C067BB14B0B64360C3 /* StatsCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatsCalendarView.swift"; sourceTree = "<group>"; };
+		C651005ABC871F1D6F3E29A5 /* StatsContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatsContainerView.swift"; sourceTree = "<group>"; };
+		485A0437CC06D5DE829D0AB5 /* StatsDateFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatsDateFilterSheet.swift"; sourceTree = "<group>"; };
+		8E5181F0E3A4BD1F52E76223 /* StatsSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatsSummaryView.swift"; sourceTree = "<group>"; };
+		4C419F50AE2BA9D79AA1556A /* StatsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatsViewModel.swift"; sourceTree = "<group>"; };
+		9BCE6B4D238B83498BAD7BC2 /* DetailModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DetailModels.swift"; sourceTree = "<group>"; };
+		5B19CC492CF5A3A8194BA323 /* RecordModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordModels.swift"; sourceTree = "<group>"; };
+		362A4F152B8EC05943712DEF /* SettingsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsModels.swift"; sourceTree = "<group>"; };
+		2DDD9E3BFBB37C912EFBFA6D /* StatsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatsModels.swift"; sourceTree = "<group>"; };
+		A3458FCF040F1FF75A969A7A /* SystemModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SystemModels.swift"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EDEE74AB558BC630DBCDE637 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2F4381B9C49A850F0EC65D6F = {
+			isa = PBXGroup;
+			children = (
+				CFBABC21F336CB363361F000 /* Config */,
+				FF11AA7908BF09B7514B639D /* MyTesla */,
+				7F74ACB2872182EF5369B8AB /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CFBABC21F336CB363361F000 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				7D2BAC134E90D342D7B6CC38 /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		7F74ACB2872182EF5369B8AB /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				08C917BF973377B4AEB20CBA /* MyTesla.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FF11AA7908BF09B7514B639D /* MyTesla */ = {
+			isa = PBXGroup;
+			children = (
+				03DFA89E14EA69CFB3EEA712 /* Assets.xcassets */,
+				2ABD0078B408474A90A0BDA5 /* Info.plist */,
+				44110C8D22B140B806B96017 /* App */,
+				65D336EC88FDEB26585E7168 /* Components */,
+				984920DFDCB167CE8C81DF69 /* Core */,
+				86F1D6CB542BEC824E5FAEFE /* Features */,
+				86D828D70BA6B5739D114159 /* Models */,
+			);
+			path = "MyTesla";
+			sourceTree = "<group>";
+		};
+		44110C8D22B140B806B96017 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				B702A35C56CEEB5A93994C23 /* AppState.swift */,
+				54945A0325AAF5076D38E779 /* MainTabView.swift */,
+				91A6349E419D1B4CD1E69F3D /* MyTeslaApp.swift */,
+			);
+			path = "App";
+			sourceTree = "<group>";
+		};
+		65D336EC88FDEB26585E7168 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				139C1B790D47B92BEE0CBFA0 /* FeeEditSheet.swift */,
+				172BA5E2AF1571B081250A01 /* FootprintMapView.swift */,
+				905279C5BD7F096B42F0B447 /* GeofenceMapPicker.swift */,
+				F596C084D68806ECCDFAD15F /* ModelYSilhouetteView.swift */,
+				3CB0A2CCB34D3C9F5BC8C5B6 /* RouteMapView.swift */,
+				B65279477CB5DDCA93F32F87 /* RouteSnapshotView.swift */,
+			);
+			path = "Components";
+			sourceTree = "<group>";
+		};
+		984920DFDCB167CE8C81DF69 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				B75552A79C317F8E14EC55D5 /* Cache */,
+				ADC6FAD3610F18CB6A487F5F /* DesignSystem */,
+				F9DDCE58545104EBAE4F9861 /* Geo */,
+				1963C452D5DC94B10D25A914 /* Network */,
+				3DED3D82D2082C6F434B5844 /* Utils */,
+			);
+			path = "Core";
+			sourceTree = "<group>";
+		};
+		B75552A79C317F8E14EC55D5 /* Cache */ = {
+			isa = PBXGroup;
+			children = (
+				03907163E86C18DD527D3066 /* LocalDiskCache.swift */,
+			);
+			path = "Cache";
+			sourceTree = "<group>";
+		};
+		ADC6FAD3610F18CB6A487F5F /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				38FBE4765794B94B17DE0885 /* GlassComponents.swift */,
+				883CF3320AF1413FF9C55BD6 /* Theme.swift */,
+			);
+			path = "DesignSystem";
+			sourceTree = "<group>";
+		};
+		F9DDCE58545104EBAE4F9861 /* Geo */ = {
+			isa = PBXGroup;
+			children = (
+				0F39CD917AD3364C31167648 /* CoordTransform.swift */,
+				AF4589FD7B5671193B1A20C4 /* ReverseGeocoderService.swift */,
+			);
+			path = "Geo";
+			sourceTree = "<group>";
+		};
+		1963C452D5DC94B10D25A914 /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				E139F8541CE89A4BD86D55F8 /* APIClient.swift */,
+				63BFFC15296B29327648C698 /* MockDataProvider.swift */,
+			);
+			path = "Network";
+			sourceTree = "<group>";
+		};
+		3DED3D82D2082C6F434B5844 /* Utils */ = {
+			isa = PBXGroup;
+			children = (
+				0F78509CEB4921AF1FE592C4 /* Formatters.swift */,
+				0A62EE0B5700483A0C6C8DCD /* PhotoSaver.swift */,
+				ADB1A48611FB6B5533B3294A /* SwipeBackSupport.swift */,
+			);
+			path = "Utils";
+			sourceTree = "<group>";
+		};
+		86F1D6CB542BEC824E5FAEFE /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				238CB9298901629D6A51603F /* Records */,
+				C796DE8367A56DA089D85A78 /* Settings */,
+				411E1DEB1560C79E7A697C5D /* Stats */,
+			);
+			path = "Features";
+			sourceTree = "<group>";
+		};
+		238CB9298901629D6A51603F /* Records */ = {
+			isa = PBXGroup;
+			children = (
+				3E171358CB422AD7F8F41453 /* BatchCategorySheet.swift */,
+				16BD20318B33C6E8220F42DD /* ChargeDetailView.swift */,
+				D2AC69737731CD0E42025E73 /* DriveDetailView.swift */,
+				29D424F52BD53A569CB171AB /* DriveShareSheet.swift */,
+				9182E518FF13A6245D21A5DD /* ParkingDetailView.swift */,
+				3CE55E6F60EC76877F1AAA04 /* RecordsFilterSheet.swift */,
+				46D1B27B6E983C9DF36CAA1B /* RecordsHomeView.swift */,
+				0BDEA7D3B98FB75722E0232B /* RecordsViewModel.swift */,
+			);
+			path = "Records";
+			sourceTree = "<group>";
+		};
+		C796DE8367A56DA089D85A78 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				D8DF7B13F003C39D3F4E1BF9 /* CategoriesView.swift */,
+				6A6F2788E0F0C79A54FBAB8E /* ChargingStationListView.swift */,
+				ECE02B179108DED000CB7AA1 /* ChargingStationRuleEditSheet.swift */,
+				4C893B731086DEABE90A5FCC /* ConnectionSettingsView.swift */,
+				0CAF915BD33825A06474CCFE /* FootprintView.swift */,
+				99276FB0F55C2E358CB23511 /* GeofenceEditView.swift */,
+				4E87BA88AC4E5A82A5ECB341 /* GeofenceListView.swift */,
+				FA9A7BCFE3581124C11282C0 /* SettingsHomeView.swift */,
+				76EB2B7506DC293EE4629C44 /* SettingsViewModel.swift */,
+			);
+			path = "Settings";
+			sourceTree = "<group>";
+		};
+		411E1DEB1560C79E7A697C5D /* Stats */ = {
+			isa = PBXGroup;
+			children = (
+				1716663B0D964F3D48A35875 /* CalendarShareSheet.swift */,
+				BA7AE02CDB84D419FB881BBD /* QuickParkingFeeSheet.swift */,
+				76E523C067BB14B0B64360C3 /* StatsCalendarView.swift */,
+				C651005ABC871F1D6F3E29A5 /* StatsContainerView.swift */,
+				485A0437CC06D5DE829D0AB5 /* StatsDateFilterSheet.swift */,
+				8E5181F0E3A4BD1F52E76223 /* StatsSummaryView.swift */,
+				4C419F50AE2BA9D79AA1556A /* StatsViewModel.swift */,
+			);
+			path = "Stats";
+			sourceTree = "<group>";
+		};
+		86D828D70BA6B5739D114159 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				9BCE6B4D238B83498BAD7BC2 /* DetailModels.swift */,
+				5B19CC492CF5A3A8194BA323 /* RecordModels.swift */,
+				362A4F152B8EC05943712DEF /* SettingsModels.swift */,
+				2DDD9E3BFBB37C912EFBFA6D /* StatsModels.swift */,
+				A3458FCF040F1FF75A969A7A /* SystemModels.swift */,
+			);
+			path = "Models";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8DC6D9CEE5C8F9F2C19482D7 /* MyTesla */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 95124D14F7031B28002B5701 /* Build configuration list for PBXNativeTarget "MyTesla" */;
+			buildPhases = (
+				B5AA1C4EE5CF0DACE2EB500B /* Sources */,
+				EDEE74AB558BC630DBCDE637 /* Frameworks */,
+				592D56DB8C0A2771562E5EE1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MyTesla;
+			productName = MyTesla;
+			productReference = 08C917BF973377B4AEB20CBA /* MyTesla.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7C964545A7CC1F9100A850B1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					8DC6D9CEE5C8F9F2C19482D7 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = B3BC8CB48BA28FA29274F3BD /* Build configuration list for PBXProject "MyTesla" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh_CN,
+				Base,
+			);
+			mainGroup = 2F4381B9C49A850F0EC65D6F;
+			productRefGroup = 7F74ACB2872182EF5369B8AB /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8DC6D9CEE5C8F9F2C19482D7 /* MyTesla */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		592D56DB8C0A2771562E5EE1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9B93D3763AC8A17F3F356C45 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B5AA1C4EE5CF0DACE2EB500B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A3229C0E857DD258302B9BB /* AppState.swift in Sources */,
+				D4E526EB3328080483F75DB0 /* MainTabView.swift in Sources */,
+				0C673A744112C15FA99321FC /* MyTeslaApp.swift in Sources */,
+				1539EBF26E9E966A4CC85AFD /* FeeEditSheet.swift in Sources */,
+				620C9F8F8789C6253B45FE84 /* FootprintMapView.swift in Sources */,
+				48A4709121149FA1EB3C013F /* GeofenceMapPicker.swift in Sources */,
+				C9C40B59D4B80FF705CA87DD /* ModelYSilhouetteView.swift in Sources */,
+				7B04BD77AEFFE687A48B61F4 /* RouteMapView.swift in Sources */,
+				57625D907E859974726D705B /* RouteSnapshotView.swift in Sources */,
+				E4DFA5E0E3AEA374D209EE83 /* LocalDiskCache.swift in Sources */,
+				3449B21B7B86E3F59460DCDC /* GlassComponents.swift in Sources */,
+				4C576D3B1FF9D7E826894852 /* Theme.swift in Sources */,
+				33EC8760AC433AC275959937 /* CoordTransform.swift in Sources */,
+				8827D498E209EEC70ADC3C69 /* ReverseGeocoderService.swift in Sources */,
+				B74FF950F702F65AF33858AA /* APIClient.swift in Sources */,
+				2A052DB4B368DEECD7612133 /* MockDataProvider.swift in Sources */,
+				4CE680A080C6EAC9630662A1 /* Formatters.swift in Sources */,
+				984EA8A974D5F304A1094702 /* PhotoSaver.swift in Sources */,
+				7036466151CE435A16FD3EB9 /* SwipeBackSupport.swift in Sources */,
+				004442A4F9C0C0E6FE20F3F8 /* BatchCategorySheet.swift in Sources */,
+				5A3C43E17F09E72C121BEA38 /* ChargeDetailView.swift in Sources */,
+				CE4C5C0BB0600EBB977C5677 /* DriveDetailView.swift in Sources */,
+				823553D145E562280F5550D4 /* DriveShareSheet.swift in Sources */,
+				BD337E6ABC5E3539A0B798E0 /* ParkingDetailView.swift in Sources */,
+				517B2D700FBD155A94BA3C37 /* RecordsFilterSheet.swift in Sources */,
+				128446C0622A0EF9B9241D19 /* RecordsHomeView.swift in Sources */,
+				06EF3DA7F97320FE492B4C7E /* RecordsViewModel.swift in Sources */,
+				10C823274C10C8BE9733F6AE /* CategoriesView.swift in Sources */,
+				BEFC742517646268E10613A8 /* ChargingStationListView.swift in Sources */,
+				497D5BAB74E4981625EECDB8 /* ChargingStationRuleEditSheet.swift in Sources */,
+				FC18BFC8B3F084D6FD7C0AA0 /* ConnectionSettingsView.swift in Sources */,
+				BA7CCA0188DDC3C2E3872D5E /* FootprintView.swift in Sources */,
+				E687594CCC453830FE9FE55D /* GeofenceEditView.swift in Sources */,
+				157C5155802FDDF9A4E663AD /* GeofenceListView.swift in Sources */,
+				7CA4FB79B622CD417B8E63D2 /* SettingsHomeView.swift in Sources */,
+				842AE41E6CF739927086912B /* SettingsViewModel.swift in Sources */,
+				781C0706D7E1CEC4D09133D2 /* CalendarShareSheet.swift in Sources */,
+				A3C3F9959F672C83BD945759 /* QuickParkingFeeSheet.swift in Sources */,
+				480F632526FED650E5509E75 /* StatsCalendarView.swift in Sources */,
+				A4DE91D36CF209C0D7DB83C4 /* StatsContainerView.swift in Sources */,
+				2E55F4C11BA09289BEF4E1EE /* StatsDateFilterSheet.swift in Sources */,
+				120CD638031960604ADE6B06 /* StatsSummaryView.swift in Sources */,
+				52AFC3A585874CDC85C5B6C5 /* StatsViewModel.swift in Sources */,
+				6B2F7911E2EA80476AD8CE53 /* DetailModels.swift in Sources */,
+				5AD83CFB96821185CDD05986 /* RecordModels.swift in Sources */,
+				4CF8640011D55F9C6879EFB2 /* SettingsModels.swift in Sources */,
+				83C7C3C3BF4BE9EF5765B307 /* StatsModels.swift in Sources */,
+				5615419A8995955C1E3B942A /* SystemModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		11A4803621010AFEF7F794DD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A68ADC4FD36144EDE853C8A7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		92ADF1C7C494F850626CBA21 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7D2BAC134E90D342D7B6CC38 /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MyTesla/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		BE0B7AEEF4647C6BF7595FCE /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7D2BAC134E90D342D7B6CC38 /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MyTesla/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B3BC8CB48BA28FA29274F3BD /* Build configuration list for PBXProject "MyTesla" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				11A4803621010AFEF7F794DD /* Debug */,
+				A68ADC4FD36144EDE853C8A7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		95124D14F7031B28002B5701 /* Build configuration list for PBXNativeTarget "MyTesla" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				92ADF1C7C494F850626CBA21 /* Debug */,
+				BE0B7AEEF4647C6BF7595FCE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7C964545A7CC1F9100A850B1 /* Project object */;
+}
