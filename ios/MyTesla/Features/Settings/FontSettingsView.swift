@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct FontSettingsView: View {
@@ -6,7 +7,9 @@ struct FontSettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var activeLanguageTab: Int = 0 // 0 = 中文字体, 1 = 英文字体
-    @State private var downloadingFontIds: Set<String> = []
+    @State private var searchText: String = ""
+    @State private var chineseOnly: Bool = true
+    @State private var showSystemFontPicker = false
     @State private var showFileImporter = false
     @State private var errorMessage: String?
     @State private var toastMessage: String?
@@ -77,6 +80,17 @@ struct FontSettingsView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .enableSwipeBack()
+        .sheet(isPresented: $showSystemFontPicker) {
+            SystemFontPickerSheet { pickedId in
+                showSystemFontPicker = false
+                AppFontCatalog.invalidateDeviceCache()
+                var next = appState.fontConfig
+                next.revision += 1
+                appState.fontConfig = next
+                applyFont(pickedId)
+                Task { await showToast("已应用 \(AppFontCatalog.shortName(for: pickedId))") }
+            }
+        }
         .fileImporter(
             isPresented: $showFileImporter,
             allowedContentTypes: [.font],
@@ -165,7 +179,6 @@ struct FontSettingsView: View {
 
     // MARK: - 2. Font Size Scale Card
     private var sizeScaleCard: some View {
-        @Bindable var bindable = appState
         let pct = Int((appState.fontConfig.clampedScale * 100.0).rounded())
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -244,9 +257,12 @@ struct FontSettingsView: View {
         .appCard(padding: 16)
     }
 
-    // MARK: - 3. Sync / Independent Font Selection Card
+    // MARK: - 3. Device-Installed Fonts Card
     private var fontSelectionCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let filtered = filteredOptions
+        let selectedId = currentSelectedId
+
+        return VStack(alignment: .leading, spacing: 14) {
             Toggle(isOn: Binding(
                 get: { appState.fontConfig.syncLanguages },
                 set: { newVal in
@@ -264,7 +280,7 @@ struct FontSettingsView: View {
                     Text("中英文同步设置")
                         .appFont(size: 15, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text(appState.fontConfig.syncLanguages ? "中文、英文与数字使用同一套字体风格" : "分别选择中文字体与英文/数字字体")
+                    Text(appState.fontConfig.syncLanguages ? "中文、英文与数字使用同一套字体" : "分别选择中文字体与英文/数字字体")
                         .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
@@ -279,14 +295,110 @@ struct FontSettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            let options = currentOptions
-            let selectedId = currentSelectedId
+            // Native iOS system font picker button (accesses user-installed profile fonts too)
+            Button {
+                showSystemFontPicker = true
+            } label: {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(AppTheme.blue.opacity(0.14))
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "textformat.abc")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(AppTheme.blue)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("打开系统字体选择器")
+                            .appFont(size: 14, weight: .semibold)
+                            .foregroundStyle(AppTheme.blue)
+                        Text("可选取「设置 → 通用 → 字体」中安装的全部字体")
+                            .appFont(size: 11.5)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(AppTheme.blue.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
 
-            VStack(spacing: 0) {
-                ForEach(Array(options.enumerated()), id: \.element.id) { idx, opt in
-                    fontOptionRow(opt, isSelected: opt.id == selectedId)
-                    if idx < options.count - 1 {
-                        Divider().padding(.leading, 4)
+            // Search bar
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(AppTheme.textTertiary)
+                TextField("搜索本机已安装字体...", text: $searchText)
+                    .appFont(size: 13.5)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(AppTheme.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .background(AppTheme.metricBoxBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            // Header with count + Chinese filter toggle when in Chinese tab
+            HStack {
+                Text("本机已安装字体")
+                    .appFont(size: 12.5, weight: .semibold)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Text("共 \(filtered.count) 款")
+                    .appFont(size: 11, weight: .semibold, design: .rounded)
+                    .monospacedDigit()
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(AppTheme.metricBoxBackground)
+                    .clipShape(Capsule())
+                Spacer()
+                if !appState.fontConfig.syncLanguages && activeLanguageTab == 0 {
+                    Button {
+                        withAnimation(.snappy(duration: 0.16)) {
+                            chineseOnly.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: chineseOnly ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 12.5))
+                            Text("仅显示支持中文")
+                                .appFont(size: 11.5, weight: .medium)
+                        }
+                        .foregroundStyle(chineseOnly ? AppTheme.blue : AppTheme.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if filtered.isEmpty {
+                Text("未找到匹配的已安装字体")
+                    .appFont(size: 13)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(filtered.enumerated()), id: \.element.id) { idx, opt in
+                        fontOptionRow(opt, isSelected: opt.id == selectedId)
+                        if idx < filtered.count - 1 {
+                            Divider().padding(.leading, 4)
+                        }
                     }
                 }
             }
@@ -294,11 +406,25 @@ struct FontSettingsView: View {
         .appCard(padding: 16)
     }
 
-    private var currentOptions: [FontOption] {
+    private var baseOptions: [FontOption] {
         if appState.fontConfig.syncLanguages {
-            return AppFontCatalog.syncOptions
+            return AppFontCatalog.allInstalledOptions
         }
-        return activeLanguageTab == 0 ? AppFontCatalog.chineseOptions : AppFontCatalog.englishOptions
+        if activeLanguageTab == 0 {
+            return chineseOnly ? AppFontCatalog.installedChineseOptions : AppFontCatalog.allInstalledOptions
+        }
+        return AppFontCatalog.installedEnglishOptions
+    }
+
+    private var filteredOptions: [FontOption] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let base = baseOptions
+        guard !query.isEmpty else { return base }
+        return base.filter { opt in
+            opt.displayName.lowercased().contains(query)
+                || opt.familyName.lowercased().contains(query)
+                || opt.subtitle.lowercased().contains(query)
+        }
     }
 
     private var currentSelectedId: String {
@@ -309,11 +435,8 @@ struct FontSettingsView: View {
     }
 
     private func fontOptionRow(_ option: FontOption, isSelected: Bool) -> some View {
-        let installed = AppFontCatalog.isInstalled(option)
-        let isDownloading = downloadingFontIds.contains(option.id)
-
-        return Button {
-            handleTapOption(option, installed: installed)
+        Button {
+            applyFont(option.id)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -330,6 +453,14 @@ struct FontSettingsView: View {
                                 .padding(.vertical, 2)
                                 .background(AppTheme.purple.opacity(0.12))
                                 .clipShape(Capsule())
+                        } else if option.supportsChinese && option.id != AppFontCatalog.systemId {
+                            Text("中文")
+                                .appFont(size: 10, weight: .semibold)
+                                .foregroundStyle(AppTheme.teal)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(AppTheme.teal.opacity(0.12))
+                                .clipShape(Capsule())
                         }
                     }
                     Text(option.subtitle)
@@ -340,55 +471,16 @@ struct FontSettingsView: View {
 
                 Spacer(minLength: 8)
 
-                if isDownloading {
-                    ProgressView()
-                        .controlSize(.small)
-                } else if isSelected {
+                if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 20))
                         .foregroundStyle(AppTheme.blue)
-                } else if !installed && option.isDownloadableAppleFont {
-                    HStack(spacing: 4) {
-                        Image(systemName: "icloud.and.arrow.down")
-                            .font(.system(size: 12.5, weight: .semibold))
-                        Text("下载")
-                            .appFont(size: 12, weight: .semibold)
-                    }
-                    .foregroundStyle(AppTheme.blue)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(AppTheme.blue.opacity(0.10))
-                    .clipShape(Capsule())
                 }
             }
-            .padding(.vertical, 11)
+            .padding(.vertical, 10.5)
             .contentShape(Rectangle())
         }
         .buttonStyle(TactileRowButtonStyle())
-        .disabled(isDownloading)
-    }
-
-    private func handleTapOption(_ option: FontOption, installed: Bool) {
-        if installed {
-            applyFont(option.id)
-            return
-        }
-        guard option.isDownloadableAppleFont else { return }
-        downloadingFontIds.insert(option.id)
-        Task {
-            do {
-                try await AppFontCatalog.downloadAppleFont(option)
-                downloadingFontIds.remove(option.id)
-                var next = appState.fontConfig
-                next.revision += 1
-                appState.fontConfig = next
-                applyFont(option.id)
-                await showToast("已下载并应用 \(AppFontCatalog.shortName(for: option.id))")
-            } catch {
-                downloadingFontIds.remove(option.id)
-                errorMessage = error.localizedDescription
-            }
-        }
     }
 
     private func applyFont(_ id: String) {
@@ -409,11 +501,11 @@ struct FontSettingsView: View {
     // MARK: - 4. Local Custom Font Import Card
     private var customImportCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("自定义字体文件")
+            Text("导入自定义字体文件")
                 .appFont(size: 15, weight: .semibold)
                 .foregroundStyle(AppTheme.textPrimary)
 
-            Text("支持从「文件」导入 .ttf 或 .otf 字体文件，导入后可同时用于中英文显示。")
+            Text("也可从「文件」直接导入 .ttf 或 .otf 字体文件，仅本 App 内使用。")
                 .appFont(size: 12)
                 .foregroundStyle(AppTheme.textSecondary)
 
@@ -512,6 +604,46 @@ struct FontSettingsView: View {
         withAnimation { toastMessage = msg }
         try? await Task.sleep(nanoseconds: 2_000_000_000)
         withAnimation { toastMessage = nil }
+    }
+}
+
+// MARK: - Native iOS System Font Picker
+
+private struct SystemFontPickerSheet: UIViewControllerRepresentable {
+    let onPick: (String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick)
+    }
+
+    func makeUIViewController(context: Context) -> UIFontPickerViewController {
+        let config = UIFontPickerViewController.Configuration()
+        config.includeFaces = false
+        config.displayUsingSystemFont = false
+        let picker = UIFontPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIFontPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIFontPickerViewControllerDelegate {
+        let onPick: (String) -> Void
+
+        init(onPick: @escaping (String) -> Void) {
+            self.onPick = onPick
+        }
+
+        func fontPickerViewControllerDidPickFont(_ viewController: UIFontPickerViewController) {
+            guard let descriptor = viewController.selectedFontDescriptor else { return }
+            let family = descriptor.object(forKey: .family) as? String
+            let ps = descriptor.postscriptName
+            if let family, !family.isEmpty, !UIFont.fontNames(forFamilyName: family).isEmpty {
+                onPick("\(AppFontCatalog.familyPrefix)\(family)")
+            } else {
+                onPick("\(AppFontCatalog.postScriptPrefix)\(ps)")
+            }
+        }
     }
 }
 
