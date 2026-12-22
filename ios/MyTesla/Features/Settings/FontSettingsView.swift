@@ -19,24 +19,11 @@ struct FontSettingsView: View {
     ]
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack(alignment: .bottom) {
             AppTheme.pageBackground.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 16) {
-                    previewCard
-                    sizeScaleCard
-                    fontSelectionCard
-                    customImportCard
-                    resetButton
-                }
-                .padding(.horizontal, AppTheme.pagePadding)
-                .padding(.top, 58)
-                .padding(.bottom, AppTheme.scrollBottomInset + 16)
-            }
-
-            // Floating navigation bar matching other Settings subpages
-            FloatingStickyHeader(fadeColor: AppTheme.pageBackground) {
+            VStack(spacing: 0) {
+                // Fixed header bar
                 HStack {
                     LiquidGlassCircleButton(systemName: "chevron.left") {
                         dismiss()
@@ -47,6 +34,29 @@ struct FontSettingsView: View {
                         .foregroundStyle(AppTheme.textPrimary)
                     Spacer()
                     Color.clear.frame(width: 40, height: 40)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+
+                // Pinned live preview card (always visible while scrolling font list)
+                previewCard
+                    .padding(.horizontal, AppTheme.pagePadding)
+                    .padding(.bottom, 10)
+
+                Divider()
+                    .opacity(0.55)
+
+                ScrollView {
+                    VStack(spacing: 14) {
+                        sizeScaleCard
+                        fontSelectionCard
+                        customImportCard
+                        resetButton
+                    }
+                    .padding(.horizontal, AppTheme.pagePadding)
+                    .padding(.top, 12)
+                    .padding(.bottom, AppTheme.scrollBottomInset + 16)
                 }
             }
 
@@ -86,7 +96,7 @@ struct FontSettingsView: View {
 
     // MARK: - 1. Live Preview Card
     private var previewCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("预览效果")
                     .appFont(size: 13, weight: .semibold)
@@ -101,7 +111,7 @@ struct FontSettingsView: View {
                     .clipShape(Capsule())
             }
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "steeringwheel")
                         .font(.system(size: 16, weight: .semibold))
@@ -122,24 +132,25 @@ struct FontSettingsView: View {
                     previewMetric(value: "155", unit: "Wh/km", label: "平均能耗")
                     previewMetric(value: "51", unit: "min", label: "行程时长")
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 7)
                 .background(AppTheme.metricBoxBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 Text("平均速度 42 km/h · 51min · ¥38.65 · Tesla Model Y")
                     .appFont(size: 12.5, weight: .medium)
                     .foregroundStyle(AppTheme.textSecondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
             }
         }
-        .appCard(padding: 16)
+        .appCard(padding: 13)
     }
 
     private func previewMetric(value: String, unit: String, label: String) -> some View {
         VStack(spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
-                    .numericFont(size: 19)
+                    .numericFont(size: 17.5)
                     .foregroundStyle(AppTheme.textPrimary)
                 Text(unit)
                     .appFont(size: 10.5, weight: .medium)
