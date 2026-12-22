@@ -22,7 +22,7 @@ struct StatsSummaryView: View {
     private func overviewCard(_ ov: StatsOverview) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("概览")
-                .font(.system(size: 15.5, weight: .bold))
+                .appFont(size: 15.5, weight: .bold)
                 .foregroundStyle(AppTheme.textPrimary)
 
             // Horizontal 2-col: 行驶里程 + 行车能耗
@@ -83,7 +83,7 @@ struct StatsSummaryView: View {
         let totalWeight = max(1, items.map { max(1, $0.pct) }.reduce(0, +))
         return VStack(alignment: .leading, spacing: 9) {
             Text("行程分类")
-                .font(.system(size: 12.5, weight: .semibold))
+                .appFont(size: 12.5, weight: .semibold)
                 .foregroundStyle(AppTheme.textSecondary)
 
             GeometryReader { geo in
@@ -105,10 +105,10 @@ struct StatsSummaryView: View {
                             .fill(categoryColor(for: item.category))
                             .frame(width: 7, height: 7)
                         Text("\(item.label) \(item.pct)%")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .appFont(size: 11.5, weight: .semibold)
                             .foregroundStyle(AppTheme.textPrimary)
                         Text(item.distanceKm >= 100 ? String(format: "%.0fkm", item.distanceKm) : String(format: "%.1fkm", item.distanceKm))
-                            .font(.system(size: 11, design: .rounded))
+                            .appFont(size: 11, design: .rounded)
                             .monospacedDigit()
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -137,7 +137,7 @@ struct StatsSummaryView: View {
     private func usageCard(_ u: StatsUsageAndEfficiency) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("用车与能耗")
-                .font(.system(size: 15.5, weight: .bold))
+                .appFont(size: 15.5, weight: .bold)
                 .foregroundStyle(AppTheme.textPrimary)
 
             HStack(spacing: 14) {
@@ -177,7 +177,7 @@ struct StatsSummaryView: View {
     private func costCard(_ c: StatsCostAndCharging) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("成本与充电")
-                .font(.system(size: 15.5, weight: .bold))
+                .appFont(size: 15.5, weight: .bold)
                 .foregroundStyle(AppTheme.textPrimary)
 
             HStack(spacing: 14) {
@@ -239,7 +239,7 @@ struct StatsSummaryView: View {
                         .minimumScaleFactor(0.7)
                     if !unit.isEmpty {
                         Text(unit)
-                            .font(.system(size: 11.5, weight: .medium))
+                            .appFont(size: 11.5, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -248,7 +248,7 @@ struct StatsSummaryView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(iconColor)
                     Text(label)
-                        .font(.system(size: 11.5))
+                        .appFont(size: 11.5)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             }
@@ -263,14 +263,14 @@ struct StatsSummaryView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(iconColor)
                 Text(value)
-                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    .appFont(size: 13.5, weight: .bold, design: .rounded)
                     .monospacedDigit()
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
             Text(label)
-                .font(.system(size: 11))
+                .appFont(size: 11)
                 .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
         }
@@ -284,14 +284,14 @@ struct StatsSummaryView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(color)
                 Text(value)
-                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                    .appFont(size: 14.5, weight: .bold, design: .rounded)
                     .monospacedDigit()
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
             Text(label)
-                .font(.system(size: 11.5))
+                .appFont(size: 11.5)
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

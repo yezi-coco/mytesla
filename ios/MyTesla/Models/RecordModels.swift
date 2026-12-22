@@ -3,6 +3,13 @@ import Foundation
 struct CoordPoint: Codable, Equatable {
     let lat: Double
     let lon: Double
+    let speed: Double?
+
+    init(lat: Double, lon: Double, speed: Double? = nil) {
+        self.lat = lat
+        self.lon = lon
+        self.speed = speed
+    }
 }
 
 struct RecentChargeSummary: Codable, Equatable {

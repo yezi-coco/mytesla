@@ -91,7 +91,7 @@ struct RecordsHomeView: View {
                                         }
                                     } header: {
                                         Text(section.title)
-                                            .font(.system(size: 18, weight: .bold))
+                                            .appFont(size: 18, weight: .bold)
                                             .foregroundStyle(AppTheme.textPrimary)
                                             .padding(.horizontal, 4)
                                             .padding(.top, 10)
@@ -102,14 +102,14 @@ struct RecordsHomeView: View {
                                     HStack(spacing: 8) {
                                         ProgressView()
                                         Text("加载更多记录...")
-                                            .font(.system(size: 12.5, weight: .medium))
+                                            .appFont(size: 12.5, weight: .medium)
                                             .foregroundStyle(AppTheme.textSecondary)
                                     }
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
                                 } else if !vm.hasMore && !vm.items.isEmpty {
                                     Text("已加载全部记录")
-                                        .font(.system(size: 12))
+                                        .appFont(size: 12)
                                         .foregroundStyle(AppTheme.textTertiary)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 10)
@@ -266,7 +266,7 @@ struct RecordsHomeView: View {
             Spacer()
 
             Text("记录")
-                .font(.system(size: 17, weight: .semibold))
+                .appFont(size: 17, weight: .semibold)
                 .foregroundStyle(AppTheme.textPrimary)
 
             Spacer()
@@ -301,7 +301,7 @@ struct RecordsHomeView: View {
                     }
                 } label: {
                     Text(vm.isBatchMode ? "完成" : "分类")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(vm.isBatchMode ? AppTheme.blue : AppTheme.textPrimary)
                         .padding(.horizontal, 8)
                         .frame(height: 32)
@@ -317,14 +317,14 @@ struct RecordsHomeView: View {
                 .foregroundStyle(AppTheme.blue)
                 .font(.system(size: 14))
             Text(filterSummaryText)
-                .font(.system(size: 12.5, weight: .medium))
+                .appFont(size: 12.5, weight: .medium)
                 .foregroundStyle(AppTheme.textPrimary)
             Spacer()
             Button("清除") {
                 vm.resetFilters()
                 Task { await vm.loadAll(api: appState.apiClient) }
             }
-            .font(.system(size: 12.5, weight: .semibold))
+            .appFont(size: 12.5, weight: .semibold)
             .foregroundStyle(AppTheme.blue)
         }
         .padding(.horizontal, 14)
@@ -408,14 +408,14 @@ struct RecordsHomeView: View {
     private var batchActionBar: some View {
         HStack {
             Text("已选择 \(vm.selectedDriveIds.count) 条")
-                .font(.system(size: 14.5, weight: .semibold))
+                .appFont(size: 14.5, weight: .semibold)
                 .foregroundStyle(AppTheme.textPrimary)
             Spacer()
             Button {
                 showBatchSheet = true
             } label: {
                 Text("分类")
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 10)
@@ -442,9 +442,9 @@ private struct RecentDriveCard: View {
             ZStack(alignment: .trailing) {
                 // Lightweight cached map snapshot backdrop on the right side (eliminates live MKMapView lag)
                 if !drive.routePoints.isEmpty {
-                    RouteSnapshotView(coords: drive.routePoints)
+                    RouteSnapshotView(coords: drive.routePoints, style: .speedColored)
                     .frame(width: 200)
-                    .opacity(0.62)
+                    .opacity(0.78)
                     .mask(
                         LinearGradient(
                             stops: [
@@ -462,20 +462,17 @@ private struct RecentDriveCard: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Text("最近行程")
-                            .font(.system(size: 13, weight: .medium))
+                            .appFont(size: 13, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                         Spacer()
-                        Image(systemName: "steeringwheel")
-                            .font(.system(size: 15.5, weight: .medium))
-                            .foregroundStyle(AppTheme.textSecondary.opacity(0.65))
                     }
 
                     VStack(spacing: 2) {
                         Text(Formatters.formatRelativeTime(from: drive.endDate))
-                            .font(.system(size: 17, weight: .bold))
+                            .appFont(size: 17, weight: .bold)
                             .foregroundStyle(AppTheme.textPrimary)
                         Text(Formatters.formatDuration(minutes: drive.durationMin))
-                            .font(.system(size: 12.5, weight: .medium))
+                            .appFont(size: 12.5, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -486,12 +483,12 @@ private struct RecentDriveCard: View {
                                 Text(String(format: "%.1f", drive.distanceKm))
                                     .numericFont(size: 22)
                                 Text("km")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .appFont(size: 12, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                             .foregroundStyle(AppTheme.textPrimary)
                             Text("里程")
-                                .font(.system(size: 11.5))
+                                .appFont(size: 11.5)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
@@ -501,12 +498,12 @@ private struct RecentDriveCard: View {
                                 Text(drive.efficiencyWhKm.map(String.init) ?? "--")
                                     .numericFont(size: 22)
                                 Text("Wh/km")
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .appFont(size: 11.5, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                             .foregroundStyle(AppTheme.textPrimary)
                             Text("能耗")
-                                .font(.system(size: 11.5))
+                                .appFont(size: 11.5)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
@@ -530,11 +527,11 @@ private struct RecentDriveCard: View {
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text(drive.startAddress)
-                                .font(.system(size: 12.5, weight: .medium))
+                                .appFont(size: 12.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textPrimary)
                                 .lineLimit(1)
                             Text(drive.endAddress)
-                                .font(.system(size: 12.5, weight: .medium))
+                                .appFont(size: 12.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textPrimary)
                                 .lineLimit(1)
                         }
@@ -573,12 +570,9 @@ private struct RecentChargeCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("最近充电")
-                            .font(.system(size: 13, weight: .medium))
+                            .appFont(size: 13, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                         Spacer()
-                        Image(systemName: "bolt.car")
-                            .font(.system(size: 15.5, weight: .medium))
-                            .foregroundStyle(AppTheme.textSecondary.opacity(0.65))
                     }
 
                     ZStack(alignment: .leading) {
@@ -587,7 +581,7 @@ private struct RecentChargeCard: View {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 7.5))
                                 Text("\(kw) kW")
-                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .appFont(size: 11, weight: .semibold, design: .rounded)
                                     .monospacedDigit()
                             }
                             .foregroundStyle(AppTheme.darkGreen.opacity(0.85))
@@ -595,10 +589,10 @@ private struct RecentChargeCard: View {
 
                         VStack(spacing: 2) {
                             Text(charge.isOngoing ? "正在充电" : Formatters.formatRelativeTime(from: charge.endDate ?? charge.startDate))
-                                .font(.system(size: 17, weight: .bold))
+                                .appFont(size: 17, weight: .bold)
                                 .foregroundStyle(charge.isOngoing ? AppTheme.darkGreen : AppTheme.textPrimary)
                             Text(Formatters.formatDuration(minutes: charge.durationMin))
-                                .font(.system(size: 12.5, weight: .medium))
+                                .appFont(size: 12.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
@@ -614,7 +608,7 @@ private struct RecentChargeCard: View {
                                     .foregroundStyle(AppTheme.textPrimary)
                             }
                             Text("电池电量")
-                                .font(.system(size: 11.5))
+                                .appFont(size: 11.5)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
@@ -627,11 +621,11 @@ private struct RecentChargeCard: View {
                                     .numericFont(size: 19)
                                     .foregroundStyle(AppTheme.textPrimary)
                                 Text("km")
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .appFont(size: 11.5, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                             Text("续航增加")
-                                .font(.system(size: 11.5))
+                                .appFont(size: 11.5)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
@@ -641,7 +635,7 @@ private struct RecentChargeCard: View {
 
                     HStack(alignment: .center) {
                         Text(charge.address)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .appFont(size: 12.5, weight: .medium)
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
                         Spacer(minLength: 4)
@@ -745,11 +739,11 @@ private struct FrequentStationBanner: View {
                     GlowingChargePinIcon(size: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(station.name)
-                            .font(.system(size: 14, weight: .bold))
+                            .appFont(size: 14, weight: .bold)
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
                         Text("已在这里充电 \(station.visitCount) 次，设个电价自动计费")
-                            .font(.system(size: 12))
+                            .appFont(size: 12)
                             .foregroundStyle(AppTheme.textSecondary)
                             .lineLimit(1)
                     }
@@ -797,17 +791,17 @@ private struct FrequentStationPromoSheet: View {
                         .font(.system(size: 12))
                         .foregroundStyle(AppTheme.textSecondary)
                     Text(station.name)
-                        .font(.system(size: 13))
+                        .appFont(size: 13)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
                 }
 
                 Text("常去的充电站，自动计费")
-                    .font(.system(size: 21, weight: .bold))
+                    .appFont(size: 21, weight: .bold)
                     .foregroundStyle(AppTheme.textPrimary)
 
                 Text("按时段设好峰谷电价，以后在这里充电自动算好费用。")
-                    .font(.system(size: 13.5))
+                    .appFont(size: 13.5)
                     .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
@@ -824,7 +818,7 @@ private struct FrequentStationPromoSheet: View {
                             .fill(AppTheme.teal)
                             .frame(height: 16)
                         Text("¥0.32")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .appFont(size: 11, weight: .medium, design: .rounded)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     VStack(spacing: 4) {
@@ -833,7 +827,7 @@ private struct FrequentStationPromoSheet: View {
                             .fill(AppTheme.teal.opacity(0.45))
                             .frame(height: 16)
                         Text("¥0.66")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .appFont(size: 11, weight: .medium, design: .rounded)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     VStack(spacing: 4) {
@@ -844,7 +838,7 @@ private struct FrequentStationPromoSheet: View {
                             .fill(AppTheme.teal.opacity(0.68))
                             .frame(height: 16)
                         Text("¥1.05")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .appFont(size: 11, weight: .medium, design: .rounded)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -856,13 +850,13 @@ private struct FrequentStationPromoSheet: View {
                             .foregroundStyle(AppTheme.teal)
                         let sampleKwh = station.sampleEnergyKwh ?? 36.0
                         Text(String(format: "%.1f kWh", sampleKwh))
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .appFont(size: 13, weight: .semibold, design: .rounded)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     Spacer()
                     let estCost = (station.sampleEnergyKwh ?? 36.0) * 0.32
                     Text(String(format: "≈ ¥%.2f", estCost))
-                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                        .appFont(size: 14.5, weight: .bold, design: .rounded)
                         .foregroundStyle(AppTheme.textPrimary)
                         .monospacedDigit()
                 }
@@ -875,7 +869,7 @@ private struct FrequentStationPromoSheet: View {
             VStack(spacing: 12) {
                 Button(action: onConfigure) {
                     Text("设置电价")
-                        .font(.system(size: 16, weight: .bold))
+                        .appFont(size: 16, weight: .bold)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -886,7 +880,7 @@ private struct FrequentStationPromoSheet: View {
 
                 Button(action: onDismiss) {
                     Text("以后再说")
-                        .font(.system(size: 14.5, weight: .medium))
+                        .appFont(size: 14.5, weight: .medium)
                         .foregroundStyle(AppTheme.textSecondary)
                         .padding(.vertical, 4)
                 }
@@ -942,11 +936,11 @@ struct DriveTimelineCard: View {
 
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(item.startAddress ?? "未知起点")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .appFont(size: 13.5, weight: .semibold)
                                     .foregroundStyle(AppTheme.textPrimary)
                                     .lineLimit(1)
                                 Text(item.endAddress ?? "未知终点")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .appFont(size: 13.5, weight: .semibold)
                                     .foregroundStyle(AppTheme.textPrimary)
                                     .lineLimit(1)
                             }
@@ -957,7 +951,7 @@ struct DriveTimelineCard: View {
                         VStack(alignment: .trailing, spacing: 5) {
                             HStack(spacing: 3) {
                                 Text(Formatters.formatTimeRange(startISO: item.startDate, endISO: item.endDate))
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .appFont(size: 11.5, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                                     .monospacedDigit()
                                 if !isBatchMode {
@@ -1006,12 +1000,12 @@ struct ParkingTimelineCard: View {
                                 .fill(AppTheme.blue)
                                 .frame(width: 20, height: 20)
                             Text("P")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .appFont(size: 11, weight: .bold, design: .rounded)
                                 .foregroundStyle(.white)
                         }
 
                         Text(item.address ?? "未知地点")
-                            .font(.system(size: 14, weight: .semibold))
+                            .appFont(size: 14, weight: .semibold)
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
 
@@ -1021,7 +1015,7 @@ struct ParkingTimelineCard: View {
                             HStack(spacing: 5) {
                                 BreathingDot(color: AppTheme.green)
                                 Text("驻车中")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .appFont(size: 11, weight: .semibold)
                                     .foregroundStyle(AppTheme.darkGreen)
                             }
                             .padding(.horizontal, 8)
@@ -1031,7 +1025,7 @@ struct ParkingTimelineCard: View {
                         } else {
                             HStack(spacing: 3) {
                                 Text(Formatters.formatTimeRange(startISO: item.startDate, endISO: item.endDate))
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .appFont(size: 11.5, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                                     .monospacedDigit()
                                 Image(systemName: "chevron.right")
@@ -1174,7 +1168,7 @@ struct ChargeTimelineCard: View {
                         }
 
                         Text(item.address ?? "未知充电站")
-                            .font(.system(size: 14, weight: .semibold))
+                            .appFont(size: 14, weight: .semibold)
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
 
@@ -1182,7 +1176,7 @@ struct ChargeTimelineCard: View {
 
                         HStack(spacing: 3) {
                             Text(Formatters.formatTimeRange(startISO: item.startDate, endISO: item.endDate, isOngoing: item.isOngoing == true))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .appFont(size: 11.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .monospacedDigit()
                             Image(systemName: "chevron.right")

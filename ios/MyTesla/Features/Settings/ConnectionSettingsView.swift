@@ -27,10 +27,10 @@ struct ConnectionSettingsView: View {
                                 .foregroundStyle(AppTheme.blue)
                         }
                         Text("欢迎使用 MyTesla")
-                            .font(.system(size: 28, weight: .bold))
+                            .appFont(size: 28, weight: .bold)
                             .foregroundStyle(AppTheme.textPrimary)
                         Text("连接到家里 Windows 电脑上运行的 FastAPI + TeslaMate 后端（支持局域网直连或内网穿透远程访问），零订阅费、零额外唤醒。")
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .foregroundStyle(AppTheme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -41,7 +41,7 @@ struct ConnectionSettingsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("后端服务地址")
-                            .font(.system(size: 13, weight: .semibold))
+                            .appFont(size: 13, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
                         TextField("http://100.x.y.z:8088", text: $urlText)
                             .textInputAutocapitalization(.never)
@@ -54,7 +54,7 @@ struct ConnectionSettingsView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("访问令牌 (API Token)")
-                            .font(.system(size: 13, weight: .semibold))
+                            .appFont(size: 13, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
                         HStack {
                             Group {
@@ -84,7 +84,7 @@ struct ConnectionSettingsView: View {
                         Image(systemName: "bolt.slash.circle")
                             .font(.system(size: 12))
                         Text("不设默认电价；后续录入每次充电费用后自动计算加权平均电价。")
-                            .font(.system(size: 12))
+                            .appFont(size: 12)
                     }
                     .foregroundStyle(AppTheme.textSecondary)
                 }
@@ -93,7 +93,7 @@ struct ConnectionSettingsView: View {
                 if let testStatus {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(AppTheme.green)
-                        Text(testStatus).font(.system(size: 13.5, weight: .medium)).foregroundStyle(AppTheme.textPrimary)
+                        Text(testStatus).appFont(size: 13.5, weight: .medium).foregroundStyle(AppTheme.textPrimary)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,7 +104,7 @@ struct ConnectionSettingsView: View {
                 if let testError {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(AppTheme.red)
-                        Text(testError).font(.system(size: 13)).foregroundStyle(AppTheme.textPrimary)
+                        Text(testError).appFont(size: 13).foregroundStyle(AppTheme.textPrimary)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,7 +118,7 @@ struct ConnectionSettingsView: View {
                     HStack(spacing: 8) {
                         if isTesting { ProgressView().tint(.white) }
                         Text(isTesting ? "正在测试连通性..." : "测试连通性并保存")
-                            .font(.system(size: 15.5, weight: .semibold))
+                            .appFont(size: 15.5, weight: .semibold)
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -134,7 +134,7 @@ struct ConnectionSettingsView: View {
                     if !isOnboarding { dismiss() }
                 } label: {
                     Text(appState.isDemoMode ? "当前正在使用演示数据" : "使用演示数据体验")
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .appFont(size: 14.5, weight: .semibold)
                         .foregroundStyle(AppTheme.blue)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 13)

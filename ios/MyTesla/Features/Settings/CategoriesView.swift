@@ -24,7 +24,7 @@ struct CategoriesView: View {
                                     .clipShape(Circle())
 
                                 Text(item.label)
-                                    .font(.system(size: 16, weight: .medium))
+                                    .appFont(size: 16, weight: .medium)
                                     .foregroundStyle(AppTheme.textPrimary)
 
                                 Spacer()
@@ -47,7 +47,7 @@ struct CategoriesView: View {
                     .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
 
                     Text("请在「记录」页右上角点击「分类」按钮，批量勾选行车记录并标记分类。")
-                        .font(.system(size: 12.5))
+                        .appFont(size: 12.5)
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
@@ -63,7 +63,7 @@ struct CategoriesView: View {
                     LiquidGlassCircleButton(systemName: "chevron.left") { dismiss() }
                     Spacer()
                     Text("行程分类")
-                        .font(.system(size: 17, weight: .semibold))
+                        .appFont(size: 17, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Spacer()
                     Color.clear.frame(width: 40, height: 40)

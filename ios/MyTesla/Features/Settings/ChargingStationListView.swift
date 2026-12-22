@@ -72,7 +72,7 @@ struct ChargingStationListView: View {
                     LiquidGlassCircleButton(systemName: "chevron.left") { dismiss() }
                     Spacer()
                     Text("充电站")
-                        .font(.system(size: 17, weight: .semibold))
+                        .appFont(size: 17, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Spacer()
                     Color.clear.frame(width: 40, height: 40)
@@ -120,7 +120,7 @@ struct ChargingStationListView: View {
 
     private var footerNote: some View {
         Text("说明：左滑卡片可编辑分时规则或删除（删除不影响历史充电费用记录）。")
-            .font(.system(size: 12))
+            .appFont(size: 12)
             .foregroundStyle(AppTheme.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 6)
@@ -130,11 +130,11 @@ struct ChargingStationListView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Text(station.name)
-                    .font(.system(size: 15.5, weight: .bold))
+                    .appFont(size: 15.5, weight: .bold)
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                 Text("半径 \(station.radiusM)m")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .appFont(size: 10.5, weight: .medium)
                     .foregroundStyle(AppTheme.textSecondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -198,7 +198,7 @@ struct ChargingStationListView: View {
 
                         VStack(spacing: 2.5) {
                             Text(String(format: "¥%.2f", slot.unitPrice))
-                                .font(.system(size: spanFrac < 0.12 ? 9 : 10, weight: .bold, design: .rounded))
+                                .appFont(size: spanFrac < 0.12 ? 9 : 10, weight: .bold, design: .rounded)
                                 .monospacedDigit()
                                 .foregroundStyle(tier.textColor)
                                 .lineLimit(1)
@@ -237,7 +237,7 @@ struct ChargingStationListView: View {
                     .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
 
                     Text("现在")
-                        .font(.system(size: 8.5, weight: .bold))
+                        .appFont(size: 8.5, weight: .bold)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
@@ -267,12 +267,12 @@ struct ChargingStationListView: View {
                         Group {
                             if wrap {
                                 Text("\(startStr)-\n\(endStr)")
-                                    .font(.system(size: 8.5, weight: .medium, design: .rounded))
+                                    .appFont(size: 8.5, weight: .medium, design: .rounded)
                                     .multilineTextAlignment(.center)
                                     .lineSpacing(0.5)
                             } else {
                                 Text("\(startStr)-\(endStr)")
-                                    .font(.system(size: spanFrac < 0.12 ? 8.5 : 9.5, weight: .medium, design: .rounded))
+                                    .appFont(size: spanFrac < 0.12 ? 8.5 : 9.5, weight: .medium, design: .rounded)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
                             }

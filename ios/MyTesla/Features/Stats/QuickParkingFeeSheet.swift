@@ -16,7 +16,7 @@ struct QuickParkingFeeSheet: View {
                             .font(.system(size: 34, weight: .light))
                             .foregroundStyle(AppTheme.textSecondary)
                         Text("暂无已完成的停车记录")
-                            .font(.system(size: 14.5, weight: .medium))
+                            .appFont(size: 14.5, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,21 +29,21 @@ struct QuickParkingFeeSheet: View {
                                 HStack(spacing: 12) {
                                     ZStack {
                                         Circle().fill(AppTheme.blue.opacity(0.12)).frame(width: 34, height: 34)
-                                        Text("P").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(AppTheme.blue)
+                                        Text("P").appFont(size: 15, weight: .bold, design: .rounded).foregroundStyle(AppTheme.blue)
                                     }
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(item.address ?? "未知地点")
-                                            .font(.system(size: 14.5, weight: .semibold))
+                                            .appFont(size: 14.5, weight: .semibold)
                                             .foregroundStyle(AppTheme.textPrimary)
                                             .lineLimit(1)
                                         Text("\(Formatters.formatMonthDay(item.startDate)) · \(Formatters.formatDuration(minutes: item.durationMin))")
-                                            .font(.system(size: 12))
+                                            .appFont(size: 12)
                                             .foregroundStyle(AppTheme.textSecondary)
                                             .monospacedDigit()
                                     }
                                     Spacer()
                                     Text(Formatters.formatCurrency(item.feeAmount ?? 0, freeWhenZero: true))
-                                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                                        .appFont(size: 13.5, weight: .semibold, design: .rounded)
                                         .foregroundStyle((item.feeAmount ?? 0) > 0 ? AppTheme.blue : AppTheme.textSecondary)
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 5)

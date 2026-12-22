@@ -125,7 +125,7 @@ struct StatsContainerView: View {
             Spacer()
 
             Text(vm.mode == .summary ? "统计 · \(vm.periodTitle)" : "日历")
-                .font(.system(size: 17, weight: .semibold))
+                .appFont(size: 17, weight: .semibold)
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(1)
 

@@ -37,6 +37,23 @@ final class AppState {
         }
     }
 
+    var fontConfig: AppFontConfig {
+        didSet {
+            if let data = try? JSONEncoder().encode(fontConfig) {
+                UserDefaults.standard.set(data, forKey: Keys.fontConfig)
+            }
+        }
+    }
+
+    var importedFonts: [ImportedFontRecord] {
+        didSet {
+            if let data = try? JSONEncoder().encode(importedFonts) {
+                UserDefaults.standard.set(data, forKey: Keys.importedFonts)
+            }
+            AppFontCatalog.setImportedRecords(importedFonts)
+        }
+    }
+
     var cars: [CarItem] = []
     var health: HealthResponse?
     var selectedTab: AppTab = .records
@@ -54,6 +71,8 @@ final class AppState {
         static let apiToken = "mytesla.apiToken"
         static let isDemoMode = "mytesla.isDemoMode"
         static let selectedCarId = "mytesla.selectedCarId"
+        static let fontConfig = "mytesla.fontConfig"
+        static let importedFonts = "mytesla.importedFonts"
     }
 
     init() {
@@ -63,11 +82,69 @@ final class AppState {
         let rawCar = UserDefaults.standard.integer(forKey: Keys.selectedCarId)
         let savedCarId: Int? = rawCar > 0 ? rawCar : nil
 
+        let loadedImported: [ImportedFontRecord]
+        if let impData = UserDefaults.standard.data(forKey: Keys.importedFonts),
+           let decoded = try? JSONDecoder().decode([ImportedFontRecord].self, from: impData) {
+            loadedImported = decoded
+        } else {
+            loadedImported = []
+        }
+
+        let loadedFontConfig: AppFontConfig
+        if let cfgData = UserDefaults.standard.data(forKey: Keys.fontConfig),
+           let decoded = try? JSONDecoder().decode(AppFontConfig.self, from: cfgData) {
+            loadedFontConfig = decoded
+        } else {
+            loadedFontConfig = AppFontConfig()
+        }
+
         self.serverBaseURL = savedURL
         self.apiToken = savedToken
         self.isDemoMode = savedDemo
         self.selectedCarId = savedCarId
+        self.importedFonts = loadedImported
+        self.fontConfig = loadedFontConfig
+        AppFontCatalog.registerSavedFonts(loadedImported)
         self.apiClient = APIClient(baseURL: savedURL, apiToken: savedToken, isDemoMode: savedDemo, selectedCarId: savedCarId)
+    }
+
+    var fontSummaryText: String {
+        let pct = Int((fontConfig.clampedScale * 100.0).rounded())
+        if fontConfig.syncLanguages {
+            return "\(AppFontCatalog.shortName(for: fontConfig.chineseFontId)) · \(pct)%"
+        }
+        let cn = AppFontCatalog.shortName(for: fontConfig.chineseFontId)
+        let en = AppFontCatalog.shortName(for: fontConfig.englishFontId)
+        return "\(cn) / \(en) · \(pct)%"
+    }
+
+    func importCustomFont(from url: URL) throws -> ImportedFontRecord {
+        let record = try AppFontCatalog.importFontFile(from: url)
+        importedFonts.append(record)
+        var next = fontConfig
+        next.revision += 1
+        fontConfig = next
+        return record
+    }
+
+    func deleteImportedFont(_ record: ImportedFontRecord) {
+        AppFontCatalog.removeFontFile(record)
+        importedFonts.removeAll { $0.id == record.id }
+        var next = fontConfig
+        if next.chineseFontId == record.id {
+            next.chineseFontId = AppFontCatalog.systemId
+        }
+        if next.englishFontId == record.id {
+            next.englishFontId = AppFontCatalog.systemId
+        }
+        next.revision += 1
+        fontConfig = next
+    }
+
+    func resetFontConfig() {
+        var next = AppFontConfig()
+        next.revision = fontConfig.revision + 1
+        fontConfig = next
     }
 
     var isConfigured: Bool {

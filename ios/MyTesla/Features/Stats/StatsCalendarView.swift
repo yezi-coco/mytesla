@@ -32,7 +32,7 @@ struct StatsCalendarView: View {
                                         .font(.system(size: 11.5, weight: .semibold))
                                 }
                                 Text(vm.isLoadingEarlierMonths ? "正在加载..." : "加载更早月份")
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appFont(size: 12.5, weight: .semibold)
                             }
                             .foregroundStyle(AppTheme.textSecondary)
                             .padding(.horizontal, 14)
@@ -83,7 +83,7 @@ struct StatsCalendarView: View {
             // Month header: clean left-aligned "12月" (red for current month), NO '>', NO top-right km/trips text!
             HStack {
                 Text(model.title)
-                    .font(.system(size: 22, weight: .bold))
+                    .appFont(size: 22, weight: .bold)
                     .foregroundStyle(model.isCurrentMonth ? AppTheme.red : AppTheme.textPrimary)
                 Spacer()
             }
@@ -93,7 +93,7 @@ struct StatsCalendarView: View {
             HStack(spacing: 0) {
                 ForEach(weekdayHeaders, id: \.self) { label in
                     Text(label)
-                        .font(.system(size: 12, weight: .medium))
+                        .appFont(size: 12, weight: .medium)
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                 }
@@ -117,7 +117,7 @@ struct StatsCalendarView: View {
                                 } label: {
                                     VStack(spacing: 4) {
                                         Text("\(day)")
-                                            .font(.system(size: 16, weight: (isToday || hasDrive) ? .bold : .medium, design: .rounded))
+                                            .appFont(size: 16, weight: (isToday || hasDrive) ? .bold : .medium, design: .rounded)
                                             .foregroundStyle(
                                                 isToday ? .white : (hasDrive ? AppTheme.textPrimary : AppTheme.textSecondary)
                                             )
@@ -127,7 +127,7 @@ struct StatsCalendarView: View {
 
                                         if let dist = info?.distanceKm, dist > 0 {
                                             Text(String(format: "%.1fkm", dist))
-                                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                                .appFont(size: 10, weight: .medium, design: .rounded)
                                                 .foregroundStyle(AppTheme.textSecondary)
                                                 .monospacedDigit()
                                                 .lineLimit(1)
@@ -190,7 +190,7 @@ struct DayRecordsSheet: View {
                     if let res = response {
                         HStack {
                             Text("当日总里程")
-                                .font(.system(size: 13.5, weight: .medium))
+                                .appFont(size: 13.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textSecondary)
                             Spacer()
                             Text(String(format: "%.1f km", res.totalDistanceKm))

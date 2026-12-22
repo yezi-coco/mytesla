@@ -404,12 +404,16 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
     drive_payload: Optional[Dict[str, Any]] = None
     if row:
         pos_rows = await db.pool.fetch(
-            "SELECT latitude, longitude FROM positions WHERE drive_id = $1 ORDER BY date ASC",
+            "SELECT latitude, longitude, speed FROM positions WHERE drive_id = $1 ORDER BY date ASC",
             int(row["id"]),
         )
         idxs = downsample_indices(len(pos_rows), 60)
         thumb_points = [
-            {"lat": float(pos_rows[i]["latitude"]), "lon": float(pos_rows[i]["longitude"])}
+            {
+                "lat": float(pos_rows[i]["latitude"]),
+                "lon": float(pos_rows[i]["longitude"]),
+                "speed": round(float(pos_rows[i]["speed"] or 0.0), 1),
+            }
             for i in idxs
             if pos_rows[i]["latitude"] is not None and pos_rows[i]["longitude"] is not None
         ]

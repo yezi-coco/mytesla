@@ -39,7 +39,7 @@ struct DriveDetailView: View {
                         ZStack(alignment: .bottom) {
                             RouteMapView(
                                 points: d.routePoints,
-                                mode: .detail,
+                                mode: .speedColored,
                                 highlightPoint: highlightedRoutePoint(for: d),
                                 showEndpoints: true,
                                 edgeInsets: UIEdgeInsets(top: 90, left: 36, bottom: 52, right: 36),
@@ -145,10 +145,10 @@ struct DriveDetailView: View {
             HStack {
                 HStack(spacing: 6) {
                     Text(Formatters.formatSectionDate(d.startDate))
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(size: 15, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("· \(Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate))")
-                        .font(.system(size: 13, weight: .medium))
+                        .appFont(size: 13, weight: .medium)
                         .foregroundStyle(AppTheme.textSecondary)
                         .monospacedDigit()
                 }
@@ -170,7 +170,7 @@ struct DriveDetailView: View {
                     Circle().fill(AppTheme.green).frame(width: 8, height: 8)
                         .overlay(Circle().stroke(AppTheme.green.opacity(0.25), lineWidth: 3))
                     Text(Formatters.maskAddress(d.startAddress, isPrivate: isPrivateMode))
-                        .font(.system(size: 14.5, weight: .medium))
+                        .appFont(size: 14.5, weight: .medium)
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                 }
@@ -178,7 +178,7 @@ struct DriveDetailView: View {
                     Circle().fill(AppTheme.red).frame(width: 8, height: 8)
                         .overlay(Circle().stroke(AppTheme.red.opacity(0.25), lineWidth: 3))
                     Text(Formatters.maskAddress(d.endAddress, isPrivate: isPrivateMode))
-                        .font(.system(size: 14.5, weight: .medium))
+                        .appFont(size: 14.5, weight: .medium)
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                 }
@@ -191,17 +191,17 @@ struct DriveDetailView: View {
                         Text(String(format: "%.1f", d.distanceKm))
                             .numericFont(size: 23)
                         Text("km")
-                            .font(.system(size: 12))
+                            .appFont(size: 12)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
-                    Text("里程").font(.system(size: 11.5)).foregroundStyle(AppTheme.textSecondary)
+                    Text("里程").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Formatters.formatDuration(minutes: d.durationMin))
                         .numericFont(size: 23)
-                    Text("时长").font(.system(size: 11.5)).foregroundStyle(AppTheme.textSecondary)
+                    Text("时长").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -210,12 +210,12 @@ struct DriveDetailView: View {
                         let s = d.startBatteryLevel.map { "\($0)%" } ?? "--"
                         let e = d.endBatteryLevel.map { "\($0)%" } ?? "--"
                         Text("\(s) → \(e)")
-                            .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                            .appFont(size: 14.5, weight: .bold, design: .rounded)
                             .monospacedDigit()
                             .foregroundStyle(AppTheme.textPrimary)
                         if let sVal = d.startBatteryLevel, let eVal = d.endBatteryLevel {
                             Text("\(eVal - sVal)%")
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .appFont(size: 10.5, weight: .semibold, design: .rounded)
                                 .foregroundStyle(AppTheme.orange)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
@@ -225,7 +225,7 @@ struct DriveDetailView: View {
                     }
                     if let sr = d.startRangeKm, let er = d.endRangeKm {
                         Text(String(format: "续航 %.0f → %.0f km", sr, er))
-                            .font(.system(size: 11))
+                            .appFont(size: 11)
                             .foregroundStyle(AppTheme.textSecondary)
                             .monospacedDigit()
                     }
@@ -243,7 +243,7 @@ struct DriveDetailView: View {
                         CategoryTagCapsule(category: cat)
                     } else {
                         Text("分类")
-                            .font(.system(size: 13, weight: .semibold))
+                            .appFont(size: 13, weight: .semibold)
                             .foregroundStyle(AppTheme.blue)
                     }
                 }
@@ -261,13 +261,13 @@ struct DriveDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 4) {
                     Image(systemName: "leaf.fill").font(.system(size: 12)).foregroundStyle(AppTheme.green)
-                    Text("平均能耗").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AppTheme.green)
+                    Text("平均能耗").appFont(size: 12.5, weight: .semibold).foregroundStyle(AppTheme.green)
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(d.avgEfficiencyWhKm.map(String.init) ?? "--")
                         .numericFont(size: 24)
-                    Text("Wh/km").font(.system(size: 11)).foregroundStyle(AppTheme.textSecondary)
+                    Text("Wh/km").appFont(size: 11).foregroundStyle(AppTheme.textSecondary)
                 }
 
                 // Achievement ring
@@ -280,15 +280,15 @@ struct DriveDetailView: View {
                             .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         Text(d.rangeAchievementPct.map { "\($0)%" } ?? "--")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .appFont(size: 12, weight: .bold, design: .rounded)
                             .monospacedDigit()
                     }
                     .frame(width: 48, height: 48)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("续航达成率").font(.system(size: 11, weight: .medium)).foregroundStyle(AppTheme.textSecondary)
+                        Text("续航达成率").appFont(size: 11, weight: .medium).foregroundStyle(AppTheme.textSecondary)
                         Text(String(format: "%.1f / %.1f km", d.distanceKm, d.rangeUsedKm ?? 0))
-                            .font(.system(size: 10.5))
+                            .appFont(size: 10.5)
                             .foregroundStyle(AppTheme.textTertiary)
                             .monospacedDigit()
                             .lineLimit(1)
@@ -313,13 +313,13 @@ struct DriveDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 4) {
                     Image(systemName: "speedometer").font(.system(size: 12)).foregroundStyle(AppTheme.blue)
-                    Text("平均速度").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AppTheme.blue)
+                    Text("平均速度").appFont(size: 12.5, weight: .semibold).foregroundStyle(AppTheme.blue)
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(String(format: "%.0f", d.avgSpeedKmh))
                         .numericFont(size: 24)
-                    Text("km/h").font(.system(size: 11)).foregroundStyle(AppTheme.textSecondary)
+                    Text("km/h").appFont(size: 11).foregroundStyle(AppTheme.textSecondary)
                 }
 
                 // 4-color speed distribution bar
@@ -368,12 +368,12 @@ struct DriveDetailView: View {
     private func kvRow(_ label: String, _ value: String, valueColor: Color = AppTheme.textPrimary) -> some View {
         HStack {
             Text(label)
-                .font(.system(size: 11.5))
+                .appFont(size: 11.5)
                 .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
             Spacer(minLength: 4)
             Text(value)
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .appFont(size: 11.5, weight: .semibold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
@@ -384,7 +384,7 @@ struct DriveDetailView: View {
         HStack(spacing: 3) {
             Circle().fill(color).frame(width: 5, height: 5)
             Text("\(label) \(pct)%")
-                .font(.system(size: 9.5, weight: .medium))
+                .appFont(size: 9.5, weight: .medium)
                 .foregroundStyle(AppTheme.textSecondary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -402,7 +402,7 @@ struct DriveDetailView: View {
                 let outT = d.outsideTempAvg.map { String(format: "%.0f°", $0) } ?? "--"
                 let inT = d.insideTempAvg.map { String(format: "%.0f°C", $0) } ?? "--"
                 Text("车外 \(outT) · 车内 \(inT)")
-                    .font(.system(size: 12.5, weight: .medium))
+                    .appFont(size: 12.5, weight: .medium)
                     .foregroundStyle(AppTheme.textPrimary)
                     .monospacedDigit()
             }
@@ -415,7 +415,7 @@ struct DriveDetailView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(AppTheme.brown)
                     Text("↑\(up) ↓\(down) m")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .appFont(size: 12.5, weight: .medium)
                         .foregroundStyle(AppTheme.textPrimary)
                         .monospacedDigit()
                 }
@@ -432,7 +432,7 @@ struct DriveDetailView: View {
     private func chartsSection(_ d: DriveDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("分析")
-                .font(.system(size: 15, weight: .bold))
+                .appFont(size: 15, weight: .bold)
                 .foregroundStyle(AppTheme.textPrimary)
                 .padding(.horizontal, 4)
 
@@ -443,7 +443,7 @@ struct DriveDetailView: View {
             }
 
             Text("* 急刹次数基于采样速度差分（≤ -3.5 m/s²，5s 防抖）估算，仅供参考。")
-                .font(.system(size: 11))
+                .appFont(size: 11)
                 .foregroundStyle(AppTheme.textTertiary)
                 .padding(.horizontal, 6)
         }
@@ -593,7 +593,7 @@ struct DriveDetailView: View {
 
     private func tooltipPill(time: String, value: String, accent: Color) -> some View {
         Text("\(time) · \(value)")
-            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+            .appFont(size: 10.5, weight: .semibold, design: .rounded)
             .monospacedDigit()
             .foregroundStyle(accent)
             .padding(.horizontal, 9)
@@ -606,11 +606,11 @@ struct DriveDetailView: View {
             HStack {
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3, height: 13)
-                    Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.textPrimary)
+                    Text(title).appFont(size: 14, weight: .semibold).foregroundStyle(AppTheme.textPrimary)
                 }
                 Spacer()
                 Text(badge)
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .appFont(size: 11.5, weight: .medium, design: .rounded)
                     .foregroundStyle(AppTheme.textSecondary)
                     .monospacedDigit()
             }

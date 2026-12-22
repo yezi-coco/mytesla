@@ -17,7 +17,7 @@ struct StatsDateFilterSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
                         Text("日期范围")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .appFont(size: 13.5, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
                         Spacer()
                         HStack(spacing: 0) {
@@ -50,7 +50,7 @@ struct StatsDateFilterSheet: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: preset.icon).font(.system(size: 11.5))
-                                    Text(preset.title).font(.system(size: 12.5, weight: .medium))
+                                    Text(preset.title).appFont(size: 12.5, weight: .medium)
                                 }
                                 .foregroundStyle(active ? .white : AppTheme.textPrimary)
                                 .frame(maxWidth: .infinity)
@@ -67,7 +67,7 @@ struct StatsDateFilterSheet: View {
                     } label: {
                         HStack {
                             Image(systemName: "calendar").foregroundStyle(AppTheme.blue)
-                            Text("自定义日期").font(.system(size: 14, weight: .medium)).foregroundStyle(AppTheme.textPrimary)
+                            Text("自定义日期").appFont(size: 14, weight: .medium).foregroundStyle(AppTheme.textPrimary)
                             Spacer()
                             Image(systemName: showCustom ? "chevron.up" : "chevron.down").font(.system(size: 12)).foregroundStyle(AppTheme.textSecondary)
                         }
@@ -92,7 +92,7 @@ struct StatsDateFilterSheet: View {
                         draftUseCustom = false
                         showCustom = false
                     }
-                    .font(.system(size: 14.5, weight: .medium))
+                    .appFont(size: 14.5, weight: .medium)
                     .foregroundStyle(AppTheme.blue)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)

@@ -11,6 +11,13 @@ final class SpeedColoredPolyline: MKPolyline {
     var segmentColor: UIColor = .systemBlue
 }
 
+final class RouteCasingPolyline: MKPolyline {}
+
+final class GradientRoutePolyline: MKPolyline {
+    var gradientColors: [UIColor] = []
+    var gradientLocations: [CGFloat] = []
+}
+
 final class RouteEndpointAnnotation: NSObject, MKAnnotation {
     enum Kind: Hashable { case start, end, highlight }
     let kind: Kind
@@ -53,7 +60,8 @@ struct RouteMapView: UIViewRepresentable {
         mapView.isZoomEnabled = isInteractive
         mapView.isUserInteractionEnabled = isInteractive
 
-        let signature = "\(points.count)_\(points.first?.lat ?? 0)_\(points.last?.lat ?? 0)_\(mode)_\(showEndpoints)"
+        let speedSum = Int(points.reduce(0.0) { $0 + $1.speed }.rounded())
+        let signature = "\(points.count)_\(speedSum)_\(points.first?.lat ?? 0)_\(points.last?.lat ?? 0)_\(mode)_\(showEndpoints)"
         if context.coordinator.lastSignature != signature {
             context.coordinator.lastSignature = signature
             context.coordinator.highlightAnnotation = nil
@@ -64,26 +72,58 @@ struct RouteMapView: UIViewRepresentable {
 
             if gcjCoords.count >= 2 {
                 if mode == .speedColored {
-                    // Coalesce consecutive points sharing the same speed band into one polyline
-                    var bandStart = 0
-                    var currentBand = Self.speedBand(for: points[0].speed)
-                    for i in 1..<(gcjCoords.count - 1) {
-                        let band = Self.speedBand(for: points[i].speed)
-                        if band != currentBand {
-                            let slice = Array(gcjCoords[bandStart...i])
-                            let seg = SpeedColoredPolyline(coordinates: slice, count: slice.count)
-                            seg.segmentColor = Self.color(forBand: currentBand)
-                            mapView.addOverlay(seg)
-                            bandStart = i
-                            currentBand = band
+                    let casing = RouteCasingPolyline(coordinates: gcjCoords, count: gcjCoords.count)
+                    mapView.addOverlay(casing)
+
+                    // Build cumulative arc-length normalized gradient stops for smooth continuous coloring
+                    let mapPoints = gcjCoords.map { MKMapPoint($0) }
+                    var cumDist: [Double] = [0.0]
+                    cumDist.reserveCapacity(mapPoints.count)
+                    for i in 1..<mapPoints.count {
+                        let d = mapPoints[i - 1].distance(to: mapPoints[i])
+                        cumDist.append(cumDist[i - 1] + d)
+                    }
+                    let totalDist = cumDist.last ?? 0.0
+
+                    var gradColors: [UIColor] = []
+                    var gradLocations: [CGFloat] = []
+                    if totalDist > 0 {
+                        gradColors.reserveCapacity(gcjCoords.count)
+                        gradLocations.reserveCapacity(gcjCoords.count)
+                        for i in 0..<gcjCoords.count {
+                            let loc = CGFloat(cumDist[i] / totalDist)
+                            let col = Self.gradientColor(forSpeed: points[i].speed)
+                            if let lastLoc = gradLocations.last {
+                                if loc - lastLoc < 0.00001 {
+                                    // Keep last stop at exact end
+                                    if i == gcjCoords.count - 1 {
+                                        gradColors[gradColors.count - 1] = col
+                                        gradLocations[gradLocations.count - 1] = 1.0
+                                    }
+                                    continue
+                                }
+                            }
+                            gradColors.append(col)
+                            gradLocations.append(i == 0 ? 0.0 : (i == gcjCoords.count - 1 ? 1.0 : loc))
                         }
+                        if gradLocations.count == 1 {
+                            gradColors.append(Self.gradientColor(forSpeed: points.last?.speed ?? 0))
+                            gradLocations.append(1.0)
+                        } else if let last = gradLocations.last, last < 1.0 {
+                            gradLocations[gradLocations.count - 1] = 1.0
+                        }
+                    } else {
+                        gradColors = [
+                            Self.gradientColor(forSpeed: points.first?.speed ?? 0),
+                            Self.gradientColor(forSpeed: points.last?.speed ?? 0)
+                        ]
+                        gradLocations = [0.0, 1.0]
                     }
-                    let tailSlice = Array(gcjCoords[bandStart...(gcjCoords.count - 1)])
-                    if tailSlice.count >= 2 {
-                        let seg = SpeedColoredPolyline(coordinates: tailSlice, count: tailSlice.count)
-                        seg.segmentColor = Self.color(forBand: currentBand)
-                        mapView.addOverlay(seg)
-                    }
+
+                    let gradPoly = GradientRoutePolyline(coordinates: gcjCoords, count: gcjCoords.count)
+                    gradPoly.gradientColors = gradColors
+                    gradPoly.gradientLocations = gradLocations
+                    mapView.addOverlay(gradPoly)
                 } else {
                     let poly = SpeedColoredPolyline(coordinates: gcjCoords, count: gcjCoords.count)
                     poly.segmentColor = mode == .thumbnail ? UIColor(red: 0, green: 122/255, blue: 1, alpha: 0.48) : UIColor(red: 0, green: 122/255, blue: 1, alpha: 0.95)
@@ -141,6 +181,37 @@ struct RouteMapView: UIViewRepresentable {
         }
     }
 
+    /// Smooth continuous speed-to-color gradient aligned with DriveDetail's speed-distribution legend.
+    static func gradientColor(forSpeed speedKmh: Double) -> UIColor {
+        let stops: [(speed: Double, r: CGFloat, g: CGFloat, b: CGFloat)] = [
+            (0.0,   239/255,  68/255,  68/255), // red (stopped / congested)
+            (20.0,  245/255, 158/255,  11/255), // amber/orange (slow)
+            (45.0,   52/255, 199/255,  89/255), // bright green (cruising)
+            (85.0,   22/255, 163/255,  74/255), // deep green (expressway)
+            (120.0,  15/255, 118/255, 110/255)  // deep emerald-teal (highway fast)
+        ]
+        let clamped = max(0.0, min(120.0, speedKmh))
+        if clamped <= stops[0].speed {
+            let s = stops[0]
+            return UIColor(red: s.r, green: s.g, blue: s.b, alpha: 1.0)
+        }
+        for i in 0..<(stops.count - 1) {
+            let a = stops[i]
+            let b = stops[i + 1]
+            if clamped <= b.speed {
+                let t = CGFloat((clamped - a.speed) / (b.speed - a.speed))
+                return UIColor(
+                    red: a.r + (b.r - a.r) * t,
+                    green: a.g + (b.g - a.g) * t,
+                    blue: a.b + (b.b - a.b) * t,
+                    alpha: 1.0
+                )
+            }
+        }
+        let last = stops[stops.count - 1]
+        return UIColor(red: last.r, green: last.g, blue: last.b, alpha: 1.0)
+    }
+
     private static let markerImages: [RouteEndpointAnnotation.Kind: UIImage] = {
         var dict: [RouteEndpointAnnotation.Kind: UIImage] = [:]
         for kind in [RouteEndpointAnnotation.Kind.start, .end, .highlight] {
@@ -168,6 +239,26 @@ struct RouteMapView: UIViewRepresentable {
         var highlightAnnotation: RouteEndpointAnnotation?
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let casing = overlay as? RouteCasingPolyline {
+                let renderer = MKPolylineRenderer(polyline: casing)
+                renderer.strokeColor = UIColor.white.withAlphaComponent(0.75)
+                renderer.lineWidth = 7.4
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
+            if let grad = overlay as? GradientRoutePolyline {
+                let renderer = MKGradientPolylineRenderer(polyline: grad)
+                if grad.gradientColors.count >= 2 && grad.gradientColors.count == grad.gradientLocations.count {
+                    renderer.setColors(grad.gradientColors, locations: grad.gradientLocations)
+                } else {
+                    renderer.strokeColor = grad.gradientColors.first ?? .systemGreen
+                }
+                renderer.lineWidth = 4.8
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
             if let poly = overlay as? SpeedColoredPolyline {
                 let renderer = MKPolylineRenderer(polyline: poly)
                 renderer.strokeColor = poly.segmentColor

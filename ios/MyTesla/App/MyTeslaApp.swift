@@ -16,6 +16,7 @@ struct MyTeslaApp: App {
                 }
             }
             .environment(appState)
+            .environment(\.appFontConfig, appState.fontConfig)
             .preferredColorScheme(.light) // Locked Light Mode per Final PRD v1.1
         }
     }

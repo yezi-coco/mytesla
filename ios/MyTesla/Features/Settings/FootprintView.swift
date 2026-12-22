@@ -31,7 +31,7 @@ struct FootprintView: View {
                                 Image(systemName: "calendar")
                                     .font(.system(size: 13.5, weight: .semibold))
                                 Text(selectedYear.map { "\($0)" } ?? "全部")
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appFont(size: 12.5, weight: .semibold)
                             }
                             .foregroundStyle(AppTheme.textPrimary)
                             .padding(.horizontal, 8)
@@ -85,27 +85,27 @@ struct FootprintView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Text("我的城市")
-                        .font(.system(size: 12, weight: .semibold))
+                        .appFont(size: 12, weight: .semibold)
                         .foregroundStyle(AppTheme.blue)
                     Text(selectedYear.map { "\($0)年" } ?? "全部时间")
-                        .font(.system(size: 11.5))
+                        .appFont(size: 11.5)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
 
                 Text("足迹总览")
-                    .font(.system(size: 18, weight: .bold))
+                    .appFont(size: 18, weight: .bold)
                     .foregroundStyle(AppTheme.textPrimary)
 
                 HStack(spacing: 6) {
                     Text("\(fp.litCityCount) 点亮城市")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .appFont(size: 11.5, weight: .semibold)
                         .foregroundStyle(AppTheme.blue)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(AppTheme.blue.opacity(0.12))
                         .clipShape(Capsule())
                     Text("\(fp.litCornerCount) 点亮角落")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .appFont(size: 11.5, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -125,12 +125,12 @@ struct FootprintView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text("\(fp.activeDays)")
                         .numericFont(size: 18)
-                    Text("天").font(.system(size: 11.5)).foregroundStyle(AppTheme.textSecondary)
+                    Text("天").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(String(format: "%.0f", fp.totalDistanceKm))
                         .numericFont(size: 18)
-                    Text("km").font(.system(size: 11.5)).foregroundStyle(AppTheme.textSecondary)
+                    Text("km").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
                 }
             }
             .foregroundStyle(AppTheme.textPrimary)
