@@ -47,8 +47,42 @@ struct FontOption: Identifiable, Equatable {
     let boldPS: String?
     let weightCount: Int
     let isImported: Bool
+    let isUserFont: Bool
+    let systemDesign: UIFontDescriptor.SystemDesign?
     let supportsChinese: Bool
     let supportsEnglish: Bool
+
+    init(
+        id: String,
+        displayName: String,
+        subtitle: String,
+        familyName: String,
+        regularPS: String?,
+        mediumPS: String?,
+        semiboldPS: String?,
+        boldPS: String?,
+        weightCount: Int,
+        isImported: Bool,
+        isUserFont: Bool = false,
+        systemDesign: UIFontDescriptor.SystemDesign? = nil,
+        supportsChinese: Bool,
+        supportsEnglish: Bool
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.subtitle = subtitle
+        self.familyName = familyName
+        self.regularPS = regularPS
+        self.mediumPS = mediumPS
+        self.semiboldPS = semiboldPS
+        self.boldPS = boldPS
+        self.weightCount = weightCount
+        self.isImported = isImported
+        self.isUserFont = isUserFont
+        self.systemDesign = systemDesign
+        self.supportsChinese = supportsChinese
+        self.supportsEnglish = supportsEnglish
+    }
 
     func postScriptName(for weight: Font.Weight) -> String? {
         switch weight {
@@ -108,9 +142,65 @@ enum AppFontCatalog {
         boldPS: nil,
         weightCount: 0,
         isImported: false,
+        systemDesign: .default,
         supportsChinese: true,
         supportsEnglish: true
     )
+
+    static let systemRoundedOption = FontOption(
+        id: "system_rounded",
+        displayName: "SF Pro Rounded",
+        subtitle: "系统内置 · 圆角英文与数字",
+        familyName: "SF Pro Rounded",
+        regularPS: nil,
+        mediumPS: nil,
+        semiboldPS: nil,
+        boldPS: nil,
+        weightCount: 0,
+        isImported: false,
+        systemDesign: .rounded,
+        supportsChinese: false,
+        supportsEnglish: true
+    )
+
+    static let systemSerifOption = FontOption(
+        id: "system_serif",
+        displayName: "New York",
+        subtitle: "系统内置 · 苹果衬线体",
+        familyName: "New York",
+        regularPS: nil,
+        mediumPS: nil,
+        semiboldPS: nil,
+        boldPS: nil,
+        weightCount: 0,
+        isImported: false,
+        systemDesign: .serif,
+        supportsChinese: false,
+        supportsEnglish: true
+    )
+
+    static let systemMonoOption = FontOption(
+        id: "system_mono",
+        displayName: "SF Mono",
+        subtitle: "系统内置 · 等宽仪表数字",
+        familyName: "SF Mono",
+        regularPS: nil,
+        mediumPS: nil,
+        semiboldPS: nil,
+        boldPS: nil,
+        weightCount: 0,
+        isImported: false,
+        systemDesign: .monospaced,
+        supportsChinese: false,
+        supportsEnglish: true
+    )
+
+    static let systemDesignOptions: [FontOption] = [
+        systemOption,
+        systemRoundedOption,
+        systemSerifOption,
+        systemMonoOption
+    ]
 
     static var importedRecords: [ImportedFontRecord] {
         stateLock.lock()
@@ -173,18 +263,18 @@ enum AppFontCatalog {
     }
 
     static var installedEnglishOptions: [FontOption] {
-        [systemOption] + importedOptions + deviceFonts.filter(\.supportsEnglish)
+        systemDesignOptions + importedOptions + deviceFonts.filter(\.supportsEnglish)
     }
 
     static var allInstalledOptions: [FontOption] {
         let cn = deviceFonts.filter(\.supportsChinese)
         let enOnly = deviceFonts.filter { !$0.supportsChinese && $0.supportsEnglish }
-        return [systemOption] + importedOptions + cn + enOnly
+        return systemDesignOptions + importedOptions + cn + enOnly
     }
 
     static func option(for id: String) -> FontOption? {
-        if id == systemId {
-            return systemOption
+        if let sys = systemDesignOptions.first(where: { $0.id == id }) {
+            return sys
         }
         if let imp = importedOptions.first(where: { $0.id == id }) {
             return imp
@@ -210,10 +300,32 @@ enum AppFontCatalog {
 
     private static func scanDeviceFonts() -> [FontOption] {
         var results: [FontOption] = []
-        let families = UIFont.familyNames
+        var seenFamilies = Set<String>()
 
-        for family in families {
-            if family.hasPrefix(".") || excludedFamilies.contains(family) {
+        // 1. Query persistent user/profile-installed fonts via CoreText (requires com.apple.developer.user-fonts)
+        if let descriptors = CTFontManagerCopyRegisteredFontDescriptors(.persistent, true) as? [CTFontDescriptor] {
+            var userByFamily: [String: [String]] = [:]
+            for desc in descriptors {
+                guard let family = (CTFontDescriptorCopyAttribute(desc, kCTFontFamilyNameAttribute) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !family.isEmpty,
+                      !family.hasPrefix("."),
+                      !excludedFamilies.contains(family),
+                      let ps = CTFontDescriptorCopyAttribute(desc, kCTFontNameAttribute) as? String,
+                      !ps.isEmpty else { continue }
+                userByFamily[family, default: []].append(ps)
+            }
+            for (family, psNames) in userByFamily {
+                let uniquePS = Array(Set(psNames)).sorted()
+                guard let opt = buildOption(familyName: family, rawNames: uniquePS, isUserFont: true) else { continue }
+                guard opt.supportsChinese || opt.supportsEnglish else { continue }
+                seenFamilies.insert(family)
+                results.append(opt)
+            }
+        }
+
+        // 2. Scan system-accessible UIFont families
+        for family in UIFont.familyNames {
+            if seenFamilies.contains(family) || family.hasPrefix(".") || excludedFamilies.contains(family) {
                 continue
             }
             guard let opt = buildFamilyOption(familyName: family) else { continue }
@@ -222,6 +334,9 @@ enum AppFontCatalog {
         }
 
         results.sort { lhs, rhs in
+            if lhs.isUserFont != rhs.isUserFont {
+                return lhs.isUserFont && !rhs.isUserFont
+            }
             if lhs.supportsChinese != rhs.supportsChinese {
                 return lhs.supportsChinese && !rhs.supportsChinese
             }
@@ -232,6 +347,11 @@ enum AppFontCatalog {
 
     private static func buildFamilyOption(familyName: String) -> FontOption? {
         let rawNames = UIFont.fontNames(forFamilyName: familyName)
+        guard !rawNames.isEmpty else { return nil }
+        return buildOption(familyName: familyName, rawNames: rawNames, isUserFont: false)
+    }
+
+    private static func buildOption(familyName: String, rawNames: [String], isUserFont: Bool) -> FontOption? {
         guard !rawNames.isEmpty else { return nil }
 
         let nonItalic = rawNames.filter { name in
@@ -258,7 +378,9 @@ enum AppFontCatalog {
 
         let weightCount = rawNames.count
         let subtitle: String
-        if displayName != familyName {
+        if isUserFont {
+            subtitle = "\(familyName) · 描述文件/用户字体"
+        } else if displayName != familyName {
             subtitle = "\(familyName) · \(weightCount) 个字重"
         } else {
             subtitle = "已安装 · \(weightCount) 个字重"
@@ -275,6 +397,7 @@ enum AppFontCatalog {
             boldPS: bold,
             weightCount: weightCount,
             isImported: false,
+            isUserFont: isUserFont,
             supportsChinese: coverage.chinese,
             supportsEnglish: coverage.english
         )
@@ -436,6 +559,9 @@ enum AppFontResolver {
         if option.id == AppFontCatalog.systemId {
             return .system(size: size, weight: weight)
         }
+        if let sysDesign = option.systemDesign {
+            return .system(size: size, weight: weight, design: swiftDesign(from: sysDesign))
+        }
         if let ps = option.postScriptName(for: weight), let ui = UIFont(name: ps, size: size) {
             return Font(ui)
         }
@@ -545,6 +671,10 @@ enum AppFontResolver {
         weight: Font.Weight,
         uiWeight: UIFont.Weight
     ) -> UIFontDescriptor {
+        if let sysDesign = opt.systemDesign {
+            let base = UIFont.systemFont(ofSize: size, weight: uiWeight).fontDescriptor
+            return base.withDesign(sysDesign) ?? base
+        }
         let wantsBold = weight == .bold || weight == .heavy || weight == .black || weight == .semibold
         if let ps = opt.postScriptName(for: weight), let ui = UIFont(name: ps, size: size) {
             if opt.weightCount == 1 && wantsBold {
@@ -577,6 +707,15 @@ enum AppFontResolver {
     }
 
     private static func uiDesign(from design: Font.Design) -> UIFontDescriptor.SystemDesign {
+        switch design {
+        case .rounded: return .rounded
+        case .serif: return .serif
+        case .monospaced: return .monospaced
+        default: return .default
+        }
+    }
+
+    private static func swiftDesign(from design: UIFontDescriptor.SystemDesign) -> Font.Design {
         switch design {
         case .rounded: return .rounded
         case .serif: return .serif

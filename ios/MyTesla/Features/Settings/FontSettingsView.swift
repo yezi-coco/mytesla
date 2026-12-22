@@ -80,6 +80,9 @@ struct FontSettingsView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .enableSwipeBack()
+        .onAppear {
+            AppFontCatalog.invalidateDeviceCache()
+        }
         .sheet(isPresented: $showSystemFontPicker) {
             SystemFontPickerSheet { pickedId in
                 showSystemFontPicker = false
@@ -452,6 +455,14 @@ struct FontSettingsView: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
                                 .background(AppTheme.purple.opacity(0.12))
+                                .clipShape(Capsule())
+                        } else if option.isUserFont {
+                            Text("用户")
+                                .appFont(size: 10, weight: .semibold)
+                                .foregroundStyle(AppTheme.orange)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(AppTheme.orange.opacity(0.14))
                                 .clipShape(Capsule())
                         } else if option.supportsChinese && option.id != AppFontCatalog.systemId {
                             Text("中文")
