@@ -11,8 +11,9 @@ from app.services.parking import (
     compute_climate_minutes,
     derive_parking_windows,
     make_parking_key,
+    to_utc_aware,
+    to_utc_naive,
 )
-from app.services.repository import to_utc_aware, to_utc_naive
 
 
 class TestParking(unittest.TestCase):
