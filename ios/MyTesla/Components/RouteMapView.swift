@@ -215,7 +215,7 @@ struct RouteMapView: UIViewRepresentable {
     private static let markerImages: [RouteEndpointAnnotation.Kind: UIImage] = {
         var dict: [RouteEndpointAnnotation.Kind: UIImage] = [:]
         for kind in [RouteEndpointAnnotation.Kind.start, .end, .highlight] {
-            let size: CGFloat = kind == .highlight ? 16 : 13
+            let size: CGFloat = kind == .highlight ? 14.5 : 11.5
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
             dict[kind] = renderer.image { ctx in
                 let rect = CGRect(x: 1, y: 1, width: size - 2, height: size - 2)
@@ -241,8 +241,8 @@ struct RouteMapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let casing = overlay as? RouteCasingPolyline {
                 let renderer = MKPolylineRenderer(polyline: casing)
-                renderer.strokeColor = UIColor.white.withAlphaComponent(0.75)
-                renderer.lineWidth = 7.4
+                renderer.strokeColor = UIColor.white.withAlphaComponent(0.60)
+                renderer.lineWidth = 4.5
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer
@@ -254,7 +254,7 @@ struct RouteMapView: UIViewRepresentable {
                 } else {
                     renderer.strokeColor = grad.gradientColors.first ?? .systemGreen
                 }
-                renderer.lineWidth = 4.8
+                renderer.lineWidth = 3.0
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer
@@ -262,7 +262,7 @@ struct RouteMapView: UIViewRepresentable {
             if let poly = overlay as? SpeedColoredPolyline {
                 let renderer = MKPolylineRenderer(polyline: poly)
                 renderer.strokeColor = poly.segmentColor
-                renderer.lineWidth = 4.5
+                renderer.lineWidth = 3.0
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer
