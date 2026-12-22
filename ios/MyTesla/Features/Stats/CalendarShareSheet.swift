@@ -4,6 +4,7 @@ struct CalendarShareSheet: View {
     let api: APIClient
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appFontConfig) private var fontConfig
     @State private var isYearMode = false
     @State private var year: Int = Calendar.current.component(.year, from: Date())
     @State private var month: Int = Calendar.current.component(.month, from: Date())
@@ -61,7 +62,7 @@ struct CalendarShareSheet: View {
                                 Task { await saveToPhotos() }
                             } label: {
                                 Label("保存到相册", systemImage: "square.and.arrow.down")
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .appFont(size: 14.5, weight: .semibold)
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 13)
@@ -69,13 +70,13 @@ struct CalendarShareSheet: View {
                                     .clipShape(Capsule())
                             }
                             Button {
-                                if let img = PhotoSaver.renderImage(from: posterContent.frame(width: 360), scale: 3.0) {
+                                if let img = PhotoSaver.renderImage(from: posterContent.frame(width: 360).environment(\.appFontConfig, fontConfig), scale: 3.0) {
                                     shareImage = img
                                     showActivity = true
                                 }
                             } label: {
                                 Label("分享", systemImage: "square.and.arrow.up")
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .appFont(size: 14.5, weight: .semibold)
                                     .foregroundStyle(AppTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 13)
@@ -91,7 +92,7 @@ struct CalendarShareSheet: View {
 
                 if let toastMessage {
                     Text(toastMessage)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
@@ -133,10 +134,10 @@ struct CalendarShareSheet: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(year)年\(month)月")
-                        .font(.system(size: 20, weight: .bold))
+                        .appFont(size: 20, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("出行里程日历")
-                        .font(.system(size: 12))
+                        .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 Spacer()
@@ -151,7 +152,7 @@ struct CalendarShareSheet: View {
             LazyVGrid(columns: columns, spacing: 5) {
                 ForEach(weekdayLabels, id: \.self) { lbl in
                     Text(lbl)
-                        .font(.system(size: 10, weight: .semibold))
+                        .appFont(size: 10, weight: .semibold)
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(height: 16)
                 }
@@ -169,7 +170,7 @@ struct CalendarShareSheet: View {
                         .frame(height: 30)
                         .overlay(
                             Text("\(d)")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .appFont(size: 10, weight: .semibold, design: .rounded)
                                 .foregroundStyle(dist > maxDist * 0.45 ? .white : AppTheme.textSecondary)
                         )
                 }
@@ -205,10 +206,10 @@ struct CalendarShareSheet: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(year) 年度")
-                        .font(.system(size: 20, weight: .bold))
+                        .appFont(size: 20, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("月度里程汇总")
-                        .font(.system(size: 12))
+                        .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 Spacer()
@@ -222,7 +223,7 @@ struct CalendarShareSheet: View {
                     let ratio = min(1.0, m.distanceKm / maxDist)
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(m.month)月")
-                            .font(.system(size: 12, weight: .semibold))
+                            .appFont(size: 12, weight: .semibold)
                             .foregroundStyle(AppTheme.textPrimary)
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
@@ -240,7 +241,7 @@ struct CalendarShareSheet: View {
                         }
                         .frame(height: 10)
                         Text(m.distanceKm > 0 ? String(format: "%.0f km", m.distanceKm) : "--")
-                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                            .appFont(size: 10.5, weight: .medium, design: .rounded)
                             .foregroundStyle(AppTheme.textSecondary)
                             .monospacedDigit()
                     }
@@ -265,11 +266,11 @@ struct CalendarShareSheet: View {
     private func posterKPI(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                .appFont(size: 14.5, weight: .bold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(AppTheme.textPrimary)
             Text(label)
-                .font(.system(size: 11))
+                .appFont(size: 11)
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)

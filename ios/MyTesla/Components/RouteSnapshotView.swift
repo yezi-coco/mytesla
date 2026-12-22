@@ -44,13 +44,53 @@ struct RouteSnapshotView: View {
         self.showEndpoints = showEndpoints
     }
 
-    private var cacheKey: String {
+    private var resolvedPoints: [RoutePoint] {
         if let coordsOnly {
-            guard let first = coordsOnly.first, let last = coordsOnly.last else { return "empty" }
-            return String(format: "c_%@_%dx%d_%d_%.4f_%.4f_%.4f_%.4f", style.rawValue, Int(snapshotSize.width), Int(snapshotSize.height), coordsOnly.count, first.lat, first.lon, last.lat, last.lon)
+            return Self.resolvePoints(from: coordsOnly)
         }
-        guard let first = points.first, let last = points.last else { return "empty" }
-        return String(format: "p_%@_%dx%d_%d_%.4f_%.4f_%.4f_%.4f", style.rawValue, Int(snapshotSize.width), Int(snapshotSize.height), points.count, first.lat, first.lon, last.lat, last.lon)
+        return points
+    }
+
+    private var cacheKey: String {
+        let pts = resolvedPoints
+        guard let first = pts.first, let last = pts.last else { return "empty" }
+        let speedSum = Int(pts.reduce(0.0) { $0 + $1.speed }.rounded())
+        return String(
+            format: "v2_%@_%dx%d_%d_%d_%.4f_%.4f_%.4f_%.4f_%d",
+            style.rawValue, Int(snapshotSize.width), Int(snapshotSize.height), pts.count, speedSum,
+            first.lat, first.lon, last.lat, last.lon, showEndpoints ? 1 : 0
+        )
+    }
+
+    static func resolvePoints(from coords: [CoordPoint]) -> [RoutePoint] {
+        guard !coords.isEmpty else { return [] }
+        if coords.contains(where: { $0.speed != nil }) {
+            return coords.map { RoutePoint(lat: $0.lat, lon: $0.lon, speed: $0.speed ?? 0.0) }
+        }
+        // Fallback for older caches/backends without per-point speed: infer relative speed from segment spacing.
+        var segSpeeds = Array(repeating: 45.0, count: coords.count)
+        if coords.count >= 2 {
+            var dists: [Double] = []
+            dists.reserveCapacity(coords.count - 1)
+            for i in 0..<(coords.count - 1) {
+                let a = CLLocation(latitude: coords[i].lat, longitude: coords[i].lon)
+                let b = CLLocation(latitude: coords[i + 1].lat, longitude: coords[i + 1].lon)
+                dists.append(a.distance(from: b))
+            }
+            let minD = dists.min() ?? 0
+            let maxD = dists.max() ?? 0
+            let span = maxD - minD
+            if span > 1.0 {
+                for i in 0..<coords.count {
+                    let prevD = i > 0 ? dists[i - 1] : dists[0]
+                    let nextD = i < dists.count ? dists[i] : dists[dists.count - 1]
+                    let avgD = (prevD + nextD) * 0.5
+                    let norm = max(0.0, min(1.0, (avgD - minD) / span))
+                    segSpeeds[i] = 15.0 + norm * 70.0
+                }
+            }
+        }
+        return zip(coords, segSpeeds).map { RoutePoint(lat: $0.lat, lon: $0.lon, speed: $1) }
     }
 
     var body: some View {
@@ -64,21 +104,15 @@ struct RouteSnapshotView: View {
             }
         }
         .task(id: cacheKey) {
-            let resolvedPoints: [RoutePoint]
-            if let coordsOnly {
-                guard coordsOnly.count >= 2 else { return }
-                resolvedPoints = coordsOnly.map { RoutePoint(lat: $0.lat, lon: $0.lon, speed: 50) }
-            } else {
-                guard points.count >= 2 else { return }
-                resolvedPoints = points
-            }
+            let pts = resolvedPoints
+            guard pts.count >= 2 else { return }
 
             if let cached = RouteSnapshotCache.shared.object(forKey: cacheKey as NSString) {
                 snapshotImage = cached
                 return
             }
             let rendered = await Self.renderSnapshot(
-                points: resolvedPoints,
+                points: pts,
                 size: snapshotSize,
                 style: style,
                 showEndpoints: showEndpoints
@@ -101,9 +135,10 @@ struct RouteSnapshotView: View {
             CoordTransform.wgs84ToGcj02(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon))
         }
 
+        let speedSum = Int(points.reduce(0.0) { $0 + $1.speed }.rounded())
         let key = String(
-            format: "snap_%@_%dx%d_%d_%.4f_%.4f_%.4f_%.4f_%d",
-            style.rawValue, Int(size.width), Int(size.height), points.count,
+            format: "v2_snap_%@_%dx%d_%d_%d_%.4f_%.4f_%.4f_%.4f_%d",
+            style.rawValue, Int(size.width), Int(size.height), points.count, speedSum,
             points.first?.lat ?? 0, points.first?.lon ?? 0,
             points.last?.lat ?? 0, points.last?.lon ?? 0,
             showEndpoints ? 1 : 0
@@ -138,20 +173,54 @@ struct RouteSnapshotView: View {
                         return
                     }
                     let renderer = UIGraphicsImageRenderer(size: size)
-                    let finalImg = renderer.image { _ in
+                    let finalImg = renderer.image { context in
                         snapshot.image.draw(at: .zero)
                         if style == .speedColored {
-                            var bandStart = 0
-                            var currentBand = RouteMapView.speedBand(for: points[0].speed)
-                            for i in 1..<(gcjCoords.count - 1) {
-                                let band = RouteMapView.speedBand(for: points[i].speed)
-                                if band != currentBand {
-                                    Self.strokeSegment(gcjCoords[bandStart...i], snapshot: snapshot, color: RouteMapView.color(forBand: currentBand), width: 4.2)
-                                    bandStart = i
-                                    currentBand = band
+                            // Subtle white halo underneath for legibility across roads and parks
+                            Self.strokeSegment(
+                                gcjCoords[0...(gcjCoords.count - 1)],
+                                snapshot: snapshot,
+                                color: UIColor.white.withAlphaComponent(0.72),
+                                width: 6.2
+                            )
+                            let cgCtx = context.cgContext
+                            let colorSpace = CGColorSpaceCreateDeviceRGB()
+                            let locations: [CGFloat] = [0.0, 1.0]
+                            for i in 0..<(gcjCoords.count - 1) {
+                                let p0 = snapshot.point(for: gcjCoords[i])
+                                let p1 = snapshot.point(for: gcjCoords[i + 1])
+                                if hypot(p1.x - p0.x, p1.y - p0.y) < 0.25 {
+                                    continue
                                 }
+                                let c0 = RouteMapView.gradientColor(forSpeed: points[i].speed)
+                                let c1 = RouteMapView.gradientColor(forSpeed: points[i + 1].speed)
+                                let segPath = CGMutablePath()
+                                segPath.move(to: p0)
+                                segPath.addLine(to: p1)
+                                let stroked = segPath.copy(
+                                    strokingWithWidth: 4.2,
+                                    lineCap: .round,
+                                    lineJoin: .round,
+                                    miterLimit: 2
+                                )
+                                guard let gradient = CGGradient(
+                                    colorsSpace: colorSpace,
+                                    colors: [c0.cgColor, c1.cgColor] as CFArray,
+                                    locations: locations
+                                ) else {
+                                    continue
+                                }
+                                cgCtx.saveGState()
+                                cgCtx.addPath(stroked)
+                                cgCtx.clip()
+                                cgCtx.drawLinearGradient(
+                                    gradient,
+                                    start: p0,
+                                    end: p1,
+                                    options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+                                )
+                                cgCtx.restoreGState()
                             }
-                            Self.strokeSegment(gcjCoords[bandStart...(gcjCoords.count - 1)], snapshot: snapshot, color: RouteMapView.color(forBand: currentBand), width: 4.2)
                         } else {
                             Self.strokeSegment(gcjCoords[0...(gcjCoords.count - 1)], snapshot: snapshot, color: UIColor(red: 0, green: 122/255, blue: 1, alpha: 0.78), width: 4.0)
                         }

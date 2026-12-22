@@ -66,7 +66,7 @@ extension View {
     }
 
     func numericFont(size: CGFloat, weight: Font.Weight = .bold) -> some View {
-        self.font(.system(size: size, weight: weight, design: .rounded))
+        self.appFont(size: size, weight: weight, design: .rounded)
             .monospacedDigit()
     }
 }

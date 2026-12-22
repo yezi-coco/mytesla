@@ -6,6 +6,7 @@ enum SettingsRoute: Hashable {
     case geofences
     case chargingStations
     case categories
+    case fonts
 }
 
 struct SettingsHomeView: View {
@@ -21,7 +22,7 @@ struct SettingsHomeView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         // Large title "设置" (NO 2026 badge per PRD v1.1)
                         Text("设置")
-                            .font(.system(size: 32, weight: .bold))
+                            .appFont(size: 32, weight: .bold)
                             .foregroundStyle(AppTheme.textPrimary)
                             .padding(.top, 10)
                             .padding(.horizontal, 4)
@@ -29,7 +30,7 @@ struct SettingsHomeView: View {
                         // Group 1: 连接与车辆 (NO 通知开关)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("连接与车辆")
-                                .font(.system(size: 13, weight: .medium))
+                                .appFont(size: 13, weight: .medium)
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .padding(.horizontal, 12)
 
@@ -40,11 +41,11 @@ struct SettingsHomeView: View {
                                     HStack(spacing: 12) {
                                         iconTile(systemName: "cloud.fill", color: AppTheme.cyan)
                                         Text("连接服务")
-                                            .font(.system(size: 16, weight: .medium))
+                                            .appFont(size: 16, weight: .medium)
                                             .foregroundStyle(AppTheme.textPrimary)
                                         Spacer()
                                         Text(connectionStatusText)
-                                            .font(.system(size: 11.5, weight: .semibold))
+                                            .appFont(size: 11.5, weight: .semibold)
                                             .foregroundStyle(connectionStatusColor)
                                             .padding(.horizontal, 9)
                                             .padding(.vertical, 3.5)
@@ -82,11 +83,11 @@ struct SettingsHomeView: View {
                                         HStack(spacing: 12) {
                                             iconTile(systemName: "car.fill", color: AppTheme.blue)
                                             Text("当前车辆")
-                                                .font(.system(size: 16, weight: .medium))
+                                                .appFont(size: 16, weight: .medium)
                                                 .foregroundStyle(AppTheme.textPrimary)
                                             Spacer()
                                             Text(appState.selectedCarName)
-                                                .font(.system(size: 14.5))
+                                                .appFont(size: 14.5)
                                                 .foregroundStyle(AppTheme.textSecondary)
                                             Image(systemName: "chevron.up.chevron.down")
                                                 .font(.system(size: 11.5, weight: .semibold))
@@ -102,11 +103,11 @@ struct SettingsHomeView: View {
                                     HStack(spacing: 12) {
                                         iconTile(systemName: "car.fill", color: AppTheme.blue)
                                         Text("当前车辆")
-                                            .font(.system(size: 16, weight: .medium))
+                                            .appFont(size: 16, weight: .medium)
                                             .foregroundStyle(AppTheme.textPrimary)
                                         Spacer()
                                         Text(appState.selectedCarName)
-                                            .font(.system(size: 14.5))
+                                            .appFont(size: 14.5)
                                             .foregroundStyle(AppTheme.textSecondary)
                                     }
                                     .padding(.horizontal, 16)
@@ -121,7 +122,7 @@ struct SettingsHomeView: View {
                         // Group 2: 数据与记录 (ONLY 我的足迹 / 围栏计费 / 行程分类; NO ADAS/成就/年度回顾/电池健康/地点洞察/哨兵!)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("数据与记录")
-                                .font(.system(size: 13, weight: .medium))
+                                .appFont(size: 13, weight: .medium)
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .padding(.horizontal, 12)
 
@@ -146,6 +147,44 @@ struct SettingsHomeView: View {
                             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
                             .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
                         }
+
+                        // Group 3: 外观与显示
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("外观与显示")
+                                .appFont(size: 13, weight: .medium)
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .padding(.horizontal, 12)
+
+                            VStack(spacing: 0) {
+                                Button {
+                                    path.append(SettingsRoute.fonts)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        iconTile(systemName: "textformat", color: AppTheme.skyBlue)
+                                        Text("字体设置")
+                                            .appFont(size: 16, weight: .medium)
+                                            .foregroundStyle(AppTheme.textPrimary)
+                                        Spacer()
+                                        Text(appState.fontSummaryText)
+                                            .appFont(size: 13)
+                                            .foregroundStyle(AppTheme.textSecondary)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .foregroundStyle(AppTheme.textTertiary)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 13)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(TactileRowButtonStyle())
+                            }
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
+                        }
                     }
                     .padding(.horizontal, AppTheme.pagePadding)
                     .padding(.bottom, AppTheme.scrollBottomInset)
@@ -165,6 +204,8 @@ struct SettingsHomeView: View {
                     ChargingStationListView()
                 case .categories:
                     CategoriesView()
+                case .fonts:
+                    FontSettingsView()
                 }
             }
         }
@@ -189,7 +230,7 @@ struct SettingsHomeView: View {
             HStack(spacing: 12) {
                 iconTile(systemName: icon, color: color)
                 Text(title)
-                    .font(.system(size: 16, weight: .medium))
+                    .appFont(size: 16, weight: .medium)
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")

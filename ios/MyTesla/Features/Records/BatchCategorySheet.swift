@@ -12,7 +12,7 @@ struct BatchCategorySheet: View {
             VStack(spacing: 12) {
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 13))
+                        .appFont(size: 13)
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -57,10 +57,10 @@ struct BatchCategorySheet: View {
                     .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(size: 15, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text(desc)
-                        .font(.system(size: 12))
+                        .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 Spacer()

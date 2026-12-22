@@ -4,37 +4,20 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-import asyncpg
+if TYPE_CHECKING:
+    import asyncpg
 
 from app.config import settings
 from app.services.geo import geo_cache_key, haversine_meters
-from app.services.parking import ActivityWindow
+from app.services.parking import ActivityWindow, to_utc_aware, to_utc_naive
 from app.services.pricing import TariffSlot, calculate_tou_charging_cost, compute_weighted_avg_price
 
 
 def local_tz() -> ZoneInfo:
     return ZoneInfo(settings.tz)
-
-
-def to_utc_aware(dt: Optional[datetime]) -> Optional[datetime]:
-    """Normalize TeslaMate naive-UTC or aware datetime to UTC-aware datetime."""
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
-
-
-def to_utc_naive(dt: Optional[datetime]) -> Optional[datetime]:
-    """Convert aware or naive-UTC datetime to naive UTC for TeslaMate timestamp columns."""
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt
-    return dt.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 async def resolve_car_id(pool: asyncpg.Pool, car_id: Optional[int] = None) -> int:

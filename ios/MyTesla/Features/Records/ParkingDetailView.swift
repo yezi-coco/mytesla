@@ -126,7 +126,7 @@ struct ParkingDetailView: View {
                                 )
                                 .shadow(color: AppTheme.blue.opacity(0.4), radius: 8, x: 0, y: 4)
                             Text("P")
-                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .appFont(size: 16, weight: .bold, design: .rounded)
                                 .foregroundStyle(.white)
                         }
                     }
@@ -163,15 +163,15 @@ struct ParkingDetailView: View {
             HStack(spacing: 10) {
                 ZStack {
                     Circle().fill(AppTheme.blue).frame(width: 30, height: 30)
-                    Text("P").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("P").appFont(size: 15, weight: .bold, design: .rounded).foregroundStyle(.white)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isPrivateMode ? "停车地点已隐藏" : d.address)
-                        .font(.system(size: 15.5, weight: .bold))
+                        .appFont(size: 15.5, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                     Text("\(Formatters.formatSectionDate(d.startDate)) · \(Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate, isOngoing: d.isOngoing))")
-                        .font(.system(size: 12))
+                        .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                         .monospacedDigit()
                 }
@@ -197,7 +197,7 @@ struct ParkingDetailView: View {
                         .numericFont(size: 26)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text(d.isOngoing ? "已驻车时长（进行中）" : "总驻车时长")
-                        .font(.system(size: 12))
+                        .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 Spacer()
@@ -227,11 +227,11 @@ struct ParkingDetailView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("休眠过程")
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(size: 15, weight: .bold)
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Text(g.wakePattern)
-                    .font(.system(size: 11, weight: .semibold))
+                    .appFont(size: 11, weight: .semibold)
                     .foregroundStyle(AppTheme.blue)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -246,7 +246,7 @@ struct ParkingDetailView: View {
                         .numericFont(size: 22)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("休眠率 (含离线 \(g.offlineRatePct)%)")
-                        .font(.system(size: 10.5))
+                        .appFont(size: 10.5)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -256,7 +256,7 @@ struct ParkingDetailView: View {
                         .numericFont(size: 22)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("入睡耗时")
-                        .font(.system(size: 10.5))
+                        .appFont(size: 10.5)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -266,7 +266,7 @@ struct ParkingDetailView: View {
                         .numericFont(size: 22)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("唤醒次数")
-                        .font(.system(size: 10.5))
+                        .appFont(size: 10.5)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -303,7 +303,7 @@ struct ParkingDetailView: View {
                     Text("现在")
                 }
             }
-            .font(.system(size: 10.5, weight: .medium))
+            .appFont(size: 10.5, weight: .medium)
             .foregroundStyle(AppTheme.textSecondary)
             .monospacedDigit()
             .padding(.leading, 38)
@@ -317,7 +317,7 @@ struct ParkingDetailView: View {
                 .fill(color)
                 .frame(width: 6, height: 6)
             Text(label)
-                .font(.system(size: 10.5, weight: .medium))
+                .appFont(size: 10.5, weight: .medium)
                 .foregroundStyle(AppTheme.textSecondary)
         }
     }
@@ -325,7 +325,7 @@ struct ParkingDetailView: View {
     private func ganttLaneRow(label: String, lane: String, color: Color, segments: [SleepSegment]) -> some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.system(size: 11.5, weight: .medium))
+                .appFont(size: 11.5, weight: .medium)
                 .foregroundStyle(AppTheme.textSecondary)
                 .frame(width: 30, alignment: .leading)
 
@@ -351,7 +351,7 @@ struct ParkingDetailView: View {
     private func dropAndCompanionCard(_ d: ParkingDetail) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("掉电与伴随记录")
-                .font(.system(size: 15, weight: .bold))
+                .appFont(size: 15, weight: .bold)
                 .foregroundStyle(AppTheme.textPrimary)
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -360,7 +360,7 @@ struct ParkingDetailView: View {
                     .foregroundStyle(AppTheme.textPrimary)
                 if let loss = d.socLossPct, loss > 0 {
                     Text("-\(loss)%")
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .appFont(size: 12.5, weight: .semibold, design: .rounded)
                         .foregroundStyle(AppTheme.orange)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -369,7 +369,7 @@ struct ParkingDetailView: View {
                 }
                 Spacer()
                 Text("续航下降")
-                    .font(.system(size: 12.5))
+                    .appFont(size: 12.5)
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -399,7 +399,7 @@ struct ParkingDetailView: View {
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(color)
             Text(text)
-                .font(.system(size: 12, weight: .medium))
+                .appFont(size: 12, weight: .medium)
                 .foregroundStyle(AppTheme.textPrimary)
                 .monospacedDigit()
         }

@@ -18,6 +18,7 @@
 		7B04BD77AEFFE687A48B61F4 /* RouteMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB0A2CCB34D3C9F5BC8C5B6 /* RouteMapView.swift */; };
 		57625D907E859974726D705B /* RouteSnapshotView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B65279477CB5DDCA93F32F87 /* RouteSnapshotView.swift */; };
 		E4DFA5E0E3AEA374D209EE83 /* LocalDiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03907163E86C18DD527D3066 /* LocalDiskCache.swift */; };
+		D6B225E401F3F6A96B887FBF /* AppTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6DEEB5A02C1421A378C300 /* AppTypography.swift */; };
 		3449B21B7B86E3F59460DCDC /* GlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38FBE4765794B94B17DE0885 /* GlassComponents.swift */; };
 		4C576D3B1FF9D7E826894852 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883CF3320AF1413FF9C55BD6 /* Theme.swift */; };
 		33EC8760AC433AC275959937 /* CoordTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F39CD917AD3364C31167648 /* CoordTransform.swift */; };
@@ -39,6 +40,7 @@
 		BEFC742517646268E10613A8 /* ChargingStationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A6F2788E0F0C79A54FBAB8E /* ChargingStationListView.swift */; };
 		497D5BAB74E4981625EECDB8 /* ChargingStationRuleEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE02B179108DED000CB7AA1 /* ChargingStationRuleEditSheet.swift */; };
 		FC18BFC8B3F084D6FD7C0AA0 /* ConnectionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C893B731086DEABE90A5FCC /* ConnectionSettingsView.swift */; };
+		8E5E10BF1A7FCBD400EB678E /* FontSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F28D338D12E43A1000BB6DA1 /* FontSettingsView.swift */; };
 		BA7CCA0188DDC3C2E3872D5E /* FootprintView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CAF915BD33825A06474CCFE /* FootprintView.swift */; };
 		E687594CCC453830FE9FE55D /* GeofenceEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99276FB0F55C2E358CB23511 /* GeofenceEditView.swift */; };
 		157C5155802FDDF9A4E663AD /* GeofenceListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E87BA88AC4E5A82A5ECB341 /* GeofenceListView.swift */; };
@@ -73,6 +75,7 @@
 		3CB0A2CCB34D3C9F5BC8C5B6 /* RouteMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RouteMapView.swift"; sourceTree = "<group>"; };
 		B65279477CB5DDCA93F32F87 /* RouteSnapshotView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RouteSnapshotView.swift"; sourceTree = "<group>"; };
 		03907163E86C18DD527D3066 /* LocalDiskCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocalDiskCache.swift"; sourceTree = "<group>"; };
+		3C6DEEB5A02C1421A378C300 /* AppTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppTypography.swift"; sourceTree = "<group>"; };
 		38FBE4765794B94B17DE0885 /* GlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassComponents.swift"; sourceTree = "<group>"; };
 		883CF3320AF1413FF9C55BD6 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme.swift"; sourceTree = "<group>"; };
 		0F39CD917AD3364C31167648 /* CoordTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoordTransform.swift"; sourceTree = "<group>"; };
@@ -94,6 +97,7 @@
 		6A6F2788E0F0C79A54FBAB8E /* ChargingStationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChargingStationListView.swift"; sourceTree = "<group>"; };
 		ECE02B179108DED000CB7AA1 /* ChargingStationRuleEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChargingStationRuleEditSheet.swift"; sourceTree = "<group>"; };
 		4C893B731086DEABE90A5FCC /* ConnectionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConnectionSettingsView.swift"; sourceTree = "<group>"; };
+		F28D338D12E43A1000BB6DA1 /* FontSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FontSettingsView.swift"; sourceTree = "<group>"; };
 		0CAF915BD33825A06474CCFE /* FootprintView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FootprintView.swift"; sourceTree = "<group>"; };
 		99276FB0F55C2E358CB23511 /* GeofenceEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeofenceEditView.swift"; sourceTree = "<group>"; };
 		4E87BA88AC4E5A82A5ECB341 /* GeofenceListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeofenceListView.swift"; sourceTree = "<group>"; };
@@ -209,6 +213,7 @@
 		ADC6FAD3610F18CB6A487F5F /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
+				3C6DEEB5A02C1421A378C300 /* AppTypography.swift */,
 				38FBE4765794B94B17DE0885 /* GlassComponents.swift */,
 				883CF3320AF1413FF9C55BD6 /* Theme.swift */,
 			);
@@ -275,6 +280,7 @@
 				6A6F2788E0F0C79A54FBAB8E /* ChargingStationListView.swift */,
 				ECE02B179108DED000CB7AA1 /* ChargingStationRuleEditSheet.swift */,
 				4C893B731086DEABE90A5FCC /* ConnectionSettingsView.swift */,
+				F28D338D12E43A1000BB6DA1 /* FontSettingsView.swift */,
 				0CAF915BD33825A06474CCFE /* FootprintView.swift */,
 				99276FB0F55C2E358CB23511 /* GeofenceEditView.swift */,
 				4E87BA88AC4E5A82A5ECB341 /* GeofenceListView.swift */,
@@ -389,6 +395,7 @@
 				7B04BD77AEFFE687A48B61F4 /* RouteMapView.swift in Sources */,
 				57625D907E859974726D705B /* RouteSnapshotView.swift in Sources */,
 				E4DFA5E0E3AEA374D209EE83 /* LocalDiskCache.swift in Sources */,
+				D6B225E401F3F6A96B887FBF /* AppTypography.swift in Sources */,
 				3449B21B7B86E3F59460DCDC /* GlassComponents.swift in Sources */,
 				4C576D3B1FF9D7E826894852 /* Theme.swift in Sources */,
 				33EC8760AC433AC275959937 /* CoordTransform.swift in Sources */,
@@ -410,6 +417,7 @@
 				BEFC742517646268E10613A8 /* ChargingStationListView.swift in Sources */,
 				497D5BAB74E4981625EECDB8 /* ChargingStationRuleEditSheet.swift in Sources */,
 				FC18BFC8B3F084D6FD7C0AA0 /* ConnectionSettingsView.swift in Sources */,
+				8E5E10BF1A7FCBD400EB678E /* FontSettingsView.swift in Sources */,
 				BA7CCA0188DDC3C2E3872D5E /* FootprintView.swift in Sources */,
 				E687594CCC453830FE9FE55D /* GeofenceEditView.swift in Sources */,
 				157C5155802FDDF9A4E663AD /* GeofenceListView.swift in Sources */,

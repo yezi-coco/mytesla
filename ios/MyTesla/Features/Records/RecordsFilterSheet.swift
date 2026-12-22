@@ -20,7 +20,7 @@ struct RecordsFilterSheet: View {
                     // 记录类型
                     VStack(alignment: .leading, spacing: 10) {
                         Text("记录类型")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .appFont(size: 13.5, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
 
                         HStack(spacing: 8) {
@@ -33,7 +33,7 @@ struct RecordsFilterSheet: View {
                                         Image(systemName: type.icon)
                                             .font(.system(size: 12, weight: .semibold))
                                         Text(type.title)
-                                            .font(.system(size: 13, weight: .semibold))
+                                            .appFont(size: 13, weight: .semibold)
                                     }
                                     .foregroundStyle(active ? .white : AppTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
@@ -50,7 +50,7 @@ struct RecordsFilterSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("日期")
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .appFont(size: 13.5, weight: .semibold)
                                 .foregroundStyle(AppTheme.textSecondary)
                             Spacer()
                             HStack(spacing: 0) {
@@ -89,7 +89,7 @@ struct RecordsFilterSheet: View {
                                         Image(systemName: preset.icon)
                                             .font(.system(size: 11.5))
                                         Text(preset.title)
-                                            .font(.system(size: 12.5, weight: .medium))
+                                            .appFont(size: 12.5, weight: .medium)
                                     }
                                     .foregroundStyle(active ? .white : AppTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
@@ -111,7 +111,7 @@ struct RecordsFilterSheet: View {
                                 Image(systemName: "calendar")
                                     .foregroundStyle(AppTheme.blue)
                                 Text("自定义日期")
-                                    .font(.system(size: 14, weight: .medium))
+                                    .appFont(size: 14, weight: .medium)
                                     .foregroundStyle(AppTheme.textPrimary)
                                 Spacer()
                                 Image(systemName: showCustomPickers ? "chevron.up" : "chevron.down")
@@ -139,7 +139,7 @@ struct RecordsFilterSheet: View {
                     // 分类
                     VStack(alignment: .leading, spacing: 10) {
                         Text("分类")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .appFont(size: 13.5, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
 
                         HStack(spacing: 10) {
@@ -158,7 +158,7 @@ struct RecordsFilterSheet: View {
                         showCustomPickers = false
                     } label: {
                         Text("重置筛选")
-                            .font(.system(size: 14.5, weight: .medium))
+                            .appFont(size: 14.5, weight: .medium)
                             .foregroundStyle(AppTheme.blue)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
@@ -215,7 +215,7 @@ struct RecordsFilterSheet: View {
                     .font(.system(size: 13))
                     .foregroundStyle(active ? AppTheme.blue : AppTheme.textSecondary)
                 Text(title)
-                    .font(.system(size: 14, weight: .medium))
+                    .appFont(size: 14, weight: .medium)
                     .foregroundStyle(AppTheme.textPrimary)
             }
             .frame(maxWidth: .infinity)

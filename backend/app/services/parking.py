@@ -8,6 +8,24 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
 
+def to_utc_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    """Normalize TeslaMate naive-UTC or aware datetime to UTC-aware datetime."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def to_utc_naive(dt: Optional[datetime]) -> Optional[datetime]:
+    """Convert aware or naive-UTC datetime to naive UTC for TeslaMate timestamp columns."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt
+    return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+
 @dataclass(frozen=True)
 class ActivityWindow:
     kind: str  # "drive" | "charge"

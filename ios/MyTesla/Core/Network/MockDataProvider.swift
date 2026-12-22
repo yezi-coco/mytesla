@@ -246,7 +246,7 @@ final class MockDataProvider {
         guard let d = timelineItems.first(where: { $0.type == "drive" }) else {
             return RecentDriveResponse(drive: nil, charge: nil, suggestedStation: nil)
         }
-        let pts = sampleRoute(reverse: false).map { CoordPoint(lat: $0.lat, lon: $0.lon) }
+        let pts = sampleRoute(reverse: false).map { CoordPoint(lat: $0.lat, lon: $0.lon, speed: $0.speed) }
         let samplePower: [Double] = [
             8, 12, 18, 26, 38, 52, 59, 61, 60, 58, 56, 55, 52, 49, 44, 39,
             34, 41, 48, 55, 58, 54, 46, 38, 32, 28, 24, 21, 18, 15, 11, 7

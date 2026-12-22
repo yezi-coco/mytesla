@@ -13,6 +13,7 @@ struct DriveShareSheet: View {
     let detail: DriveDetail
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appFontConfig) private var fontConfig
     @State private var config = DrivePosterConfig()
     @State private var showSettings = false
     @State private var mapSnapshot: UIImage?
@@ -39,7 +40,7 @@ struct DriveShareSheet: View {
                                 Task { await savePosterToPhotos() }
                             } label: {
                                 Label("保存到相册", systemImage: "square.and.arrow.down")
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .appFont(size: 14.5, weight: .semibold)
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 13)
@@ -57,7 +58,7 @@ struct DriveShareSheet: View {
                                 }
                             } label: {
                                 Label("分享", systemImage: "square.and.arrow.up")
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .appFont(size: 14.5, weight: .semibold)
                                     .foregroundStyle(AppTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 13)
@@ -73,7 +74,7 @@ struct DriveShareSheet: View {
 
                 if let toastMessage {
                     Text(toastMessage)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
@@ -117,6 +118,7 @@ struct DriveShareSheet: View {
         DriveSharePosterView(detail: detail, config: config, mapSnapshot: mapSnapshot, isExporting: true)
             .frame(width: 360)
             .background(Color.white)
+            .environment(\.appFontConfig, fontConfig)
     }
 
     private func loadMapSnapshot() async {
@@ -167,16 +169,16 @@ struct DriveSharePosterView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(detail.carName)
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(size: 15, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Text("\(Formatters.formatSectionDate(detail.startDate)) · \(Formatters.formatTimeRange(startISO: detail.startDate, endISO: detail.endDate))")
-                        .font(.system(size: 11.5))
+                        .appFont(size: 11.5)
                         .foregroundStyle(AppTheme.textSecondary)
                         .monospacedDigit()
                 }
                 Spacer()
                 Text("MyTesla")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .appFont(size: 11, weight: .bold, design: .rounded)
                     .foregroundStyle(AppTheme.blue)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -210,7 +212,7 @@ struct DriveSharePosterView: View {
                         HStack(spacing: 6) {
                             Circle().fill(AppTheme.green).frame(width: 7, height: 7)
                             Text(detail.startAddress)
-                                .font(.system(size: 12.5, weight: .medium))
+                                .appFont(size: 12.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textPrimary)
                                 .lineLimit(1)
                         }
@@ -219,7 +221,7 @@ struct DriveSharePosterView: View {
                         HStack(spacing: 6) {
                             Circle().fill(AppTheme.red).frame(width: 7, height: 7)
                             Text(detail.endAddress)
-                                .font(.system(size: 12.5, weight: .medium))
+                                .appFont(size: 12.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textPrimary)
                                 .lineLimit(1)
                         }
@@ -232,7 +234,7 @@ struct DriveSharePosterView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Text(primaryLabel)
-                            .font(.system(size: 12, weight: .medium))
+                            .appFont(size: 12, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                         if !isExporting {
                             Image(systemName: "chevron.down")
@@ -245,7 +247,7 @@ struct DriveSharePosterView: View {
                             .numericFont(size: 38)
                             .foregroundStyle(AppTheme.textPrimary)
                         Text(primaryUnit)
-                            .font(.system(size: 14, weight: .semibold))
+                            .appFont(size: 14, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -310,11 +312,11 @@ struct DriveSharePosterView: View {
     private func posterMetric(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                .appFont(size: 14.5, weight: .bold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(AppTheme.textPrimary)
             Text(label)
-                .font(.system(size: 11))
+                .appFont(size: 11)
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
@@ -323,13 +325,13 @@ struct DriveSharePosterView: View {
     private func miniStat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .appFont(size: 11.5, weight: .semibold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(label)
-                .font(.system(size: 10))
+                .appFont(size: 10)
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)

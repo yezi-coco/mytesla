@@ -77,11 +77,11 @@ struct GeofenceEditView: View {
                     VStack(spacing: 4) {
                         HStack {
                             Text("围栏半径")
-                                .font(.system(size: 13.5, weight: .medium))
+                                .appFont(size: 13.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textSecondary)
                             Spacer()
                             Text("\(Int(radiusM.rounded())) 米")
-                                .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                                .appFont(size: 13.5, weight: .bold, design: .rounded)
                                 .foregroundStyle(AppTheme.blue)
                         }
                         Slider(value: $radiusM, in: 50...1000, step: 10)
@@ -93,7 +93,7 @@ struct GeofenceEditView: View {
                 // Basic info
                 VStack(alignment: .leading, spacing: 8) {
                     Text("围栏名称")
-                        .font(.system(size: 13, weight: .semibold))
+                        .appFont(size: 13, weight: .semibold)
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("例如：家、公司", text: $name)
                         .padding(12)
@@ -106,11 +106,11 @@ struct GeofenceEditView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("停车费规则")
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(size: 15, weight: .bold)
                             .foregroundStyle(AppTheme.textPrimary)
                         Spacer()
                         Text("仅用于停车费")
-                            .font(.system(size: 11, weight: .medium))
+                            .appFont(size: 11, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
 
@@ -127,7 +127,7 @@ struct GeofenceEditView: View {
                     ruleField(label: "包月费用（>0 优先）", unit: "元/月", text: $monthlyFee, keyboard: .decimalPad)
 
                     Text("说明：包月费用大于 0 时仅当月首次驻车计费；超过免费时长后按 固定费用 + ceil(时长/周期) × 每周期费用 计算，并受封顶限制。")
-                        .font(.system(size: 11.5))
+                        .appFont(size: 11.5)
                         .foregroundStyle(AppTheme.textTertiary)
                         .padding(.top, 2)
                 }
@@ -135,7 +135,7 @@ struct GeofenceEditView: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 13))
+                        .appFont(size: 13)
                         .foregroundStyle(AppTheme.red)
                 }
 
@@ -144,7 +144,7 @@ struct GeofenceEditView: View {
                         showDeleteConfirm = true
                     } label: {
                         Text("删除围栏")
-                            .font(.system(size: 15, weight: .semibold))
+                            .appFont(size: 15, weight: .semibold)
                             .foregroundStyle(AppTheme.red)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
@@ -204,13 +204,13 @@ struct GeofenceEditView: View {
     private func ruleField(label: String, unit: String, text: Binding<String>, keyboard: UIKeyboardType) -> some View {
         HStack {
             Text(label)
-                .font(.system(size: 14, weight: .medium))
+                .appFont(size: 14, weight: .medium)
                 .foregroundStyle(AppTheme.textPrimary)
             Spacer()
             TextField("0", text: text)
                 .keyboardType(keyboard)
                 .multilineTextAlignment(.trailing)
-                .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+                .appFont(size: 14.5, weight: .semibold, design: .rounded)
                 .monospacedDigit()
                 .frame(width: 90)
                 .padding(.horizontal, 10)
@@ -218,7 +218,7 @@ struct GeofenceEditView: View {
                 .background(AppTheme.metricBoxBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(unit)
-                .font(.system(size: 12.5))
+                .appFont(size: 12.5)
                 .foregroundStyle(AppTheme.textSecondary)
                 .frame(width: 42, alignment: .leading)
         }

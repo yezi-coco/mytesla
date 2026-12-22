@@ -44,10 +44,10 @@ struct GeofenceListView: View {
                                         VStack(alignment: .leading, spacing: 3) {
                                             HStack(spacing: 6) {
                                                 Text(fence.name)
-                                                    .font(.system(size: 15.5, weight: .bold))
+                                                    .appFont(size: 15.5, weight: .bold)
                                                     .foregroundStyle(AppTheme.textPrimary)
                                                 Text("半径 \(fence.radiusM)m")
-                                                    .font(.system(size: 11, weight: .medium))
+                                                    .appFont(size: 11, weight: .medium)
                                                     .foregroundStyle(AppTheme.textSecondary)
                                                     .padding(.horizontal, 6)
                                                     .padding(.vertical, 2)
@@ -55,7 +55,7 @@ struct GeofenceListView: View {
                                                     .clipShape(Capsule())
                                             }
                                             Text(fence.ruleSummary)
-                                                .font(.system(size: 12.5))
+                                                .appFont(size: 12.5)
                                                 .foregroundStyle(AppTheme.textSecondary)
                                                 .lineLimit(1)
                                         }
@@ -72,7 +72,7 @@ struct GeofenceListView: View {
                     }
 
                     Text("说明：围栏仅用于驻车时自动计算停车费，不用于充电计费。")
-                        .font(.system(size: 12))
+                        .appFont(size: 12)
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 6)
@@ -88,7 +88,7 @@ struct GeofenceListView: View {
                     LiquidGlassCircleButton(systemName: "chevron.left") { dismiss() }
                     Spacer()
                     Text("围栏计费")
-                        .font(.system(size: 17, weight: .semibold))
+                        .appFont(size: 17, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                     Spacer()
                     LiquidGlassCircleButton(systemName: "plus", tint: AppTheme.blue) {

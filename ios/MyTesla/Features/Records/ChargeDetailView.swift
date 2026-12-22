@@ -248,12 +248,12 @@ struct ChargeDetailView: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(isPrivateMode ? "充电地点已隐藏" : d.address)
-                        .font(.system(size: 17, weight: .bold))
+                        .appFont(size: 17, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
 
                     Text(subtitleParts.joined(separator: " · "))
-                        .font(.system(size: 12.5))
+                        .appFont(size: 12.5)
                         .foregroundStyle(AppTheme.textSecondary)
                         .monospacedDigit()
                 }
@@ -280,17 +280,17 @@ struct ChargeDetailView: View {
                         Image(systemName: "bolt.fill")
                             .font(.system(size: 11, weight: .bold))
                         Text("已充电量")
-                            .font(.system(size: 12, weight: .semibold))
+                            .appFont(size: 12, weight: .semibold)
                     }
                     .foregroundStyle(AppTheme.green)
 
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(String(format: "+%.2f", d.energyAddedKwh))
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .appFont(size: 30, weight: .bold, design: .rounded)
                             .foregroundStyle(AppTheme.green)
                             .monospacedDigit()
                         Text("kWh")
-                            .font(.system(size: 13, weight: .medium))
+                            .appFont(size: 13, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -302,7 +302,7 @@ struct ChargeDetailView: View {
                         Image(systemName: "clock")
                             .font(.system(size: 10.5, weight: .semibold))
                         Text(Formatters.formatDuration(minutes: d.durationMin))
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .appFont(size: 11.5, weight: .semibold, design: .rounded)
                             .monospacedDigit()
                     }
                     .foregroundStyle(Color(hex: 0x636366))
@@ -315,11 +315,11 @@ struct ChargeDetailView: View {
                         let sStr = d.startBatteryLevel.map { "\($0)%" } ?? "--"
                         let eStr = d.endBatteryLevel.map { "\($0)%" } ?? "--"
                         Text("\(sStr) → \(eStr)")
-                            .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                            .appFont(size: 14.5, weight: .bold, design: .rounded)
                             .foregroundStyle(AppTheme.textPrimary)
                             .monospacedDigit()
                         Text(Formatters.formatSignedPercent(d.socDelta))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .appFont(size: 11, weight: .bold, design: .rounded)
                             .monospacedDigit()
                             .foregroundStyle(AppTheme.darkGreen)
                             .padding(.horizontal, 6)
@@ -338,13 +338,13 @@ struct ChargeDetailView: View {
                 let sR = d.startRangeKm.map { "\(Int($0.rounded()))" } ?? "--"
                 let eR = d.endRangeKm.map { "\(Int($0.rounded()))" } ?? "--"
                 Text("续航 \(sR) → \(eR) km")
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .appFont(size: 12.5, weight: .medium, design: .rounded)
                     .foregroundStyle(AppTheme.textSecondary)
                     .monospacedDigit()
                 Spacer()
                 if let addedR = d.rangeAddedKm {
                     Text("+\(addedR) km")
-                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        .appFont(size: 12.5, weight: .bold, design: .rounded)
                         .foregroundStyle(AppTheme.darkGreen)
                         .monospacedDigit()
                 }
@@ -356,7 +356,7 @@ struct ChargeDetailView: View {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 10.5, weight: .bold))
                     Text(d.chargeType == "超充 DC" ? "直流快充" : d.chargeType)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .appFont(size: 11.5, weight: .semibold)
                 }
                 .foregroundStyle(AppTheme.darkGreen)
                 .padding(.horizontal, 10)
@@ -369,7 +369,7 @@ struct ChargeDetailView: View {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 10.5, weight: .semibold))
                         Text("电池加热 \(Formatters.formatDuration(minutes: heaterMin))")
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .appFont(size: 11.5, weight: .semibold, design: .rounded)
                             .monospacedDigit()
                     }
                     .foregroundStyle(Color(hex: 0xEA580C))
@@ -537,7 +537,7 @@ struct ChargeDetailView: View {
                         .foregroundStyle(Color(hex: 0xD97706))
                 }
                 Text("费用")
-                    .font(.system(size: 15.5, weight: .bold))
+                    .appFont(size: 15.5, weight: .bold)
                     .foregroundStyle(AppTheme.textPrimary)
 
                 Spacer()
@@ -554,7 +554,7 @@ struct ChargeDetailView: View {
                                 .font(.system(size: 10.5, weight: .bold))
                         }
                         Text(hasMatchedRule ? "已套用规则 · 编辑" : "分时计价规则")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .appFont(size: 11.5, weight: .semibold)
                     }
                     .foregroundStyle(hasMatchedRule ? AppTheme.darkGreen : AppTheme.teal)
                     .padding(.horizontal, 10)
@@ -570,11 +570,11 @@ struct ChargeDetailView: View {
                 // Left: 充电费用
                 VStack(alignment: .leading, spacing: 10) {
                     Text("充电费用")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .appFont(size: 12.5, weight: .medium)
                         .foregroundStyle(AppTheme.textSecondary)
 
                     Text(d.cost.map { Formatters.formatCurrency($0) } ?? "--")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .appFont(size: 24, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(d.cost != nil ? AppTheme.darkGreen : AppTheme.textPrimary)
 
@@ -609,11 +609,11 @@ struct ChargeDetailView: View {
                 // Right: 停车费用
                 VStack(alignment: .leading, spacing: 10) {
                     Text("停车费用")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .appFont(size: 12.5, weight: .medium)
                         .foregroundStyle(AppTheme.textSecondary)
 
                     Text(pf > 0 ? Formatters.formatCurrency(pf) : "免费")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .appFont(size: 24, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(pf > 0 ? AppTheme.blue : AppTheme.textPrimary)
 
@@ -666,7 +666,7 @@ struct ChargeDetailView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             Text("分析")
-                .font(.system(size: 16, weight: .bold))
+                .appFont(size: 16, weight: .bold)
                 .foregroundStyle(AppTheme.textPrimary)
 
             if !powerPts.isEmpty {
@@ -696,7 +696,7 @@ struct ChargeDetailView: View {
                         .fill(AppTheme.green)
                         .frame(width: 3, height: 13)
                     Text("功率")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                 }
                 Spacer()
@@ -724,7 +724,7 @@ struct ChargeDetailView: View {
                         }
                     }
                 }
-                .font(.system(size: 11.5, design: .rounded))
+                .appFont(size: 11.5, design: .rounded)
                 .monospacedDigit()
             }
 
@@ -786,12 +786,12 @@ struct ChargeDetailView: View {
                         .fill(AppTheme.teal)
                         .frame(width: 3, height: 13)
                     Text("电量")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(AppTheme.textPrimary)
                 }
                 Spacer()
                 Text("\(sSoc) → \(eSoc)")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .appFont(size: 12, weight: .bold, design: .rounded)
                     .foregroundStyle(AppTheme.textPrimary)
                     .monospacedDigit()
             }
@@ -883,7 +883,7 @@ struct ChargeDetailView: View {
                     Image(systemName: "flame.fill")
                         .font(.system(size: 10.5, weight: .semibold))
                     Text("电池加热 \(Formatters.formatDuration(minutes: heaterMin))")
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .appFont(size: 11.5, weight: .semibold, design: .rounded)
                         .monospacedDigit()
                 }
                 .foregroundStyle(Color(hex: 0xEA580C))
@@ -911,7 +911,7 @@ struct ChargeDetailView: View {
             Spacer()
             Text(endDate.map { Formatters.formatHHMM($0) } ?? "--:--")
         }
-        .font(.system(size: 11.5, weight: .medium))
+        .appFont(size: 11.5, weight: .medium)
         .foregroundStyle(AppTheme.textSecondary)
         .monospacedDigit()
         .padding(.top, 4)
@@ -952,7 +952,7 @@ struct ChargeDetailView: View {
 
     private func tooltipPill(time: String, value: String, accent: Color) -> some View {
         Text("\(time) · \(value)")
-            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+            .appFont(size: 10.5, weight: .semibold, design: .rounded)
             .monospacedDigit()
             .foregroundStyle(accent)
             .padding(.horizontal, 9)

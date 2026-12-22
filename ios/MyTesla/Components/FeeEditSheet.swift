@@ -17,17 +17,17 @@ struct FeeEditSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 14))
+                        .appFont(size: 14)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
 
                 HStack(spacing: 8) {
                     Text("¥")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .appFont(size: 28, weight: .bold, design: .rounded)
                         .foregroundStyle(AppTheme.textPrimary)
                     TextField("0.00", text: $textValue)
                         .keyboardType(.decimalPad)
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .appFont(size: 32, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(AppTheme.textPrimary)
                 }
@@ -43,7 +43,7 @@ struct FeeEditSheet: View {
                                 textValue = val == 0 ? "0" : String(format: "%.0f", val)
                             } label: {
                                 Text(val == 0 ? "免费" : String(format: "¥%.0f", val))
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .appFont(size: 13.5, weight: .semibold)
                                     .foregroundStyle(parsedAmount == val ? .white : AppTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
@@ -60,7 +60,7 @@ struct FeeEditSheet: View {
                         Image(systemName: "info.circle")
                             .font(.system(size: 12))
                         Text(helperText)
-                            .font(.system(size: 12))
+                            .appFont(size: 12)
                     }
                     .foregroundStyle(AppTheme.textSecondary)
                 }

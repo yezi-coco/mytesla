@@ -50,11 +50,11 @@ struct ChargingStationRuleEditSheet: View {
                     // Station info card
                     VStack(alignment: .leading, spacing: 12) {
                         Text("充电站信息")
-                            .font(.system(size: 13, weight: .semibold))
+                            .appFont(size: 13, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
 
                         TextField("输入充电站名称", text: $name)
-                            .font(.system(size: 15, weight: .medium))
+                            .appFont(size: 15, weight: .medium)
                             .padding(12)
                             .background(AppTheme.metricBoxBackground)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -62,11 +62,11 @@ struct ChargingStationRuleEditSheet: View {
                         VStack(spacing: 4) {
                             HStack {
                                 Text("匹配半径")
-                                    .font(.system(size: 13.5, weight: .medium))
+                                    .appFont(size: 13.5, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                                 Spacer()
                                 Text("\(Int(radiusM.rounded())) 米")
-                                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                                    .appFont(size: 13.5, weight: .bold, design: .rounded)
                                     .foregroundStyle(AppTheme.teal)
                             }
                             Slider(value: $radiusM, in: 50...500, step: 10)
@@ -79,12 +79,12 @@ struct ChargingStationRuleEditSheet: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Text("24 小时分时电价")
-                                .font(.system(size: 15, weight: .bold))
+                                .appFont(size: 15, weight: .bold)
                                 .foregroundStyle(AppTheme.textPrimary)
                             Spacer()
                             if let est = estimatedSampleCost {
                                 Text(String(format: "试算 %.1f度 ≈ ¥%.2f", sampleEnergyKwh ?? 0, est))
-                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .appFont(size: 11.5, weight: .semibold, design: .rounded)
                                     .foregroundStyle(AppTheme.teal)
                                     .monospacedDigit()
                             }
@@ -123,14 +123,14 @@ struct ChargingStationRuleEditSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("时段明细")
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .appFont(size: 13.5, weight: .semibold)
                                 .foregroundStyle(AppTheme.textSecondary)
                             Spacer()
                             Button {
                                 addSlot()
                             } label: {
                                 Label("添加时段", systemImage: "plus.circle.fill")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .appFont(size: 13, weight: .semibold)
                                     .foregroundStyle(AppTheme.teal)
                             }
                             .buttonStyle(.plain)
@@ -146,10 +146,10 @@ struct ChargingStationRuleEditSheet: View {
                     Toggle(isOn: $recalculateHistory) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("回算该站历史充电费用")
-                                .font(.system(size: 14.5, weight: .medium))
+                                .appFont(size: 14.5, weight: .medium)
                                 .foregroundStyle(AppTheme.textPrimary)
                             Text("仅自动填充未手动修改过的历史记录")
-                                .font(.system(size: 11.5))
+                                .appFont(size: 11.5)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                     }
@@ -158,7 +158,7 @@ struct ChargingStationRuleEditSheet: View {
 
                     if let errorMessage {
                         Text(errorMessage)
-                            .font(.system(size: 12.5))
+                            .appFont(size: 12.5)
                             .foregroundStyle(AppTheme.red)
                             .padding(.horizontal, 4)
                     }
@@ -168,7 +168,7 @@ struct ChargingStationRuleEditSheet: View {
                             showDeleteConfirm = true
                         } label: {
                             Text("删除此充电站规则")
-                                .font(.system(size: 15, weight: .semibold))
+                                .appFont(size: 15, weight: .semibold)
                                 .foregroundStyle(AppTheme.red)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 13)
@@ -251,7 +251,7 @@ struct ChargingStationRuleEditSheet: View {
                 Spacer()
                 Text("24:00")
             }
-            .font(.system(size: 10, weight: .medium))
+            .appFont(size: 10, weight: .medium)
             .foregroundStyle(AppTheme.textTertiary)
             .monospacedDigit()
         }
@@ -267,7 +267,7 @@ struct ChargingStationRuleEditSheet: View {
     private func templateChip(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .appFont(size: 12.5, weight: .semibold)
                 .foregroundStyle(AppTheme.teal)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -285,11 +285,11 @@ struct ChargingStationRuleEditSheet: View {
                     .fill(colorForSlot(index: index, price: slot.unitPrice))
                     .frame(width: 9, height: 9)
                 TextField("时段标签", text: $slots[index].label)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .appFont(size: 13.5, weight: .semibold)
                     .frame(maxWidth: 88)
                 Spacer()
                 Text(String(format: "合计 ¥%.2f/度", slot.unitPrice))
-                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .appFont(size: 12.5, weight: .bold, design: .rounded)
                     .foregroundStyle(AppTheme.teal)
                     .monospacedDigit()
                 if slots.count > 1 {
@@ -338,10 +338,10 @@ struct ChargingStationRuleEditSheet: View {
     private func timeBadge(title: String, value: String) -> some View {
         HStack(spacing: 5) {
             Text(title)
-                .font(.system(size: 11))
+                .appFont(size: 11)
                 .foregroundStyle(AppTheme.textSecondary)
             Text(value)
-                .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                .appFont(size: 13.5, weight: .semibold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(AppTheme.textPrimary)
         }
@@ -354,16 +354,16 @@ struct ChargingStationRuleEditSheet: View {
     private func priceField(label: String, value: Binding<Double>) -> some View {
         HStack(spacing: 6) {
             Text(label)
-                .font(.system(size: 12))
+                .appFont(size: 12)
                 .foregroundStyle(AppTheme.textSecondary)
             Spacer()
             Text("¥")
-                .font(.system(size: 12.5, weight: .semibold))
+                .appFont(size: 12.5, weight: .semibold)
                 .foregroundStyle(AppTheme.textSecondary)
             TextField("0.00", value: value, format: .number.precision(.fractionLength(0...2)))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .appFont(size: 14, weight: .bold, design: .rounded)
                 .monospacedDigit()
                 .frame(width: 58)
         }

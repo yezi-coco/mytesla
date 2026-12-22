@@ -208,7 +208,7 @@ struct FloatingTabBar: View {
                             .font(.system(size: 18, weight: isSelected ? .semibold : .medium))
                             .scaleEffect(isSelected ? 1.05 : 1.0)
                         Text(tab.title)
-                            .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                            .appFont(size: 10, weight: isSelected ? .semibold : .medium)
                     }
                     .foregroundStyle(isSelected ? AppTheme.blue : AppTheme.textPrimary.opacity(0.75))
                     .frame(maxWidth: .infinity)
@@ -259,14 +259,14 @@ struct MetricGrid4Col: View {
                         .frame(height: 15)
 
                     Text(item.value)
-                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .appFont(size: 13.5, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
 
                     Text(item.label)
-                        .font(.system(size: 10.5, weight: .regular))
+                        .appFont(size: 10.5, weight: .regular)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
                 }
@@ -306,7 +306,7 @@ struct CategoryTagCapsule: View {
             Image(systemName: info.icon)
                 .font(.system(size: 9, weight: .semibold))
             Text(info.label)
-                .font(.system(size: 10.5, weight: .semibold))
+                .appFont(size: 10.5, weight: .semibold)
         }
         .foregroundStyle(info.color)
         .padding(.horizontal, 7)
@@ -330,7 +330,7 @@ struct FeeBadgeButton: View {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
                 Text(text)
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .appFont(size: 11.5, weight: .medium, design: .rounded)
                     .monospacedDigit()
                 if showEditIcon {
                     Image(systemName: "pencil")
@@ -360,15 +360,15 @@ struct EmptyStateCard: View {
                 .font(.system(size: 32, weight: .light))
                 .foregroundStyle(AppTheme.textSecondary)
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .appFont(size: 15, weight: .semibold)
                 .foregroundStyle(AppTheme.textPrimary)
             Text(subtitle)
-                .font(.system(size: 13))
+                .appFont(size: 13)
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .appFont(size: 13.5, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
