@@ -105,6 +105,7 @@ def analyze_drive_positions(
     range_used = float(rated_range_used_km or 0.0)
     energy_consumed = round(max(0.0, range_used * efficiency_kwh_per_km), 2) if range_used > 0 else 0.0
     avg_eff_wh_km = round(energy_consumed * 1000.0 / distance_km, 0) if distance_km > 0 and energy_consumed > 0 else None
+    avg_eff_kwh_100km = round(energy_consumed * 100.0 / distance_km, 1) if distance_km > 0 and energy_consumed > 0 else None
     range_achievement_pct = round(distance_km / range_used * 100.0, 0) if range_used > 0 else None
     drive_cost = round(energy_consumed * avg_price, 2) if (avg_price is not None and energy_consumed > 0) else None
 
@@ -229,6 +230,7 @@ def analyze_drive_positions(
     return {
         "energy_consumed_kwh": energy_consumed,
         "avg_efficiency_wh_km": int(avg_eff_wh_km) if avg_eff_wh_km is not None else None,
+        "avg_efficiency_kwh_100km": avg_eff_kwh_100km,
         "range_achievement_pct": int(range_achievement_pct) if range_achievement_pct is not None else None,
         "regen_kwh": round(regen_kwh, 2),
         "drive_cost": drive_cost,

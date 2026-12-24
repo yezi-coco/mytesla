@@ -128,7 +128,7 @@ struct FootprintView: View {
                     Text("天").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(String(format: "%.0f", fp.totalDistanceKm))
+                    Text(String(format: "%.1f", fp.totalDistanceKm))
                         .numericFont(size: 18)
                     Text("km").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
                 }

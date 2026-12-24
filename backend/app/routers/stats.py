@@ -67,6 +67,7 @@ async def get_stats_summary(
     total_energy_kwh = total_range_used * eff
 
     avg_eff_wh_km = int(round(total_energy_kwh * 1000.0 / total_dist)) if (total_dist > 0 and total_energy_kwh > 0) else None
+    avg_eff_kwh_100km = round(total_energy_kwh * 100.0 / total_dist, 1) if (total_dist > 0 and total_energy_kwh > 0) else None
     range_achievement_pct = int(round(total_dist / total_range_used * 100.0)) if total_range_used > 0 else None
     avg_speed_kmh = round(total_dist / (total_dur_min / 60.0), 1) if total_dur_min > 0 else None
     max_speed_kmh = int(round(float(d_row["max_speed_kmh"]))) if d_row["max_speed_kmh"] is not None else None
@@ -227,8 +228,9 @@ async def get_stats_summary(
     return {
         "period": period,
         "overview": {
-            "distance_km": int(round(total_dist)) if total_dist >= 100 else round(total_dist, 1),
+            "distance_km": round(total_dist, 1),
             "efficiency_wh_km": avg_eff_wh_km,
+            "efficiency_kwh_100km": avg_eff_kwh_100km,
             "trip_count": trip_count,
             "duration_hours": round(total_dur_min / 60.0, 1),
             "estimated_cost": estimated_cost,
@@ -310,6 +312,7 @@ async def get_stats_calendar(
         active_days = len(days)
         avg_daily = round(total_dist / active_days, 1) if active_days > 0 else 0.0
         avg_eff = int(round(total_range * eff * 1000.0 / total_dist)) if (total_dist > 0 and total_range > 0) else None
+        avg_eff_100 = round(total_range * eff * 100.0 / total_dist, 1) if (total_dist > 0 and total_range > 0) else None
         return {
             "mode": "month",
             "year": year,
@@ -317,6 +320,7 @@ async def get_stats_calendar(
             "total_distance_km": round(total_dist, 1),
             "avg_daily_distance_km": avg_daily,
             "efficiency_wh_km": avg_eff,
+            "efficiency_kwh_100km": avg_eff_100,
             "trip_count": total_trips,
             "days": days,
         }
@@ -356,11 +360,13 @@ async def get_stats_calendar(
         total_range += float(r["range_used"] or 0.0) if r else 0.0
         months.append({"month": m_num, "distance_km": round(dist, 1), "trips": trips})
     avg_eff = int(round(total_range * eff * 1000.0 / total_dist)) if (total_dist > 0 and total_range > 0) else None
+    avg_eff_100 = round(total_range * eff * 100.0 / total_dist, 1) if (total_dist > 0 and total_range > 0) else None
     return {
         "mode": "year",
         "year": year,
         "total_distance_km": round(total_dist, 1),
         "efficiency_wh_km": avg_eff,
+        "efficiency_kwh_100km": avg_eff_100,
         "trip_count": total_trips,
         "months": months,
     }

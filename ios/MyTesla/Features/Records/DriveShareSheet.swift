@@ -261,7 +261,7 @@ struct DriveSharePosterView: View {
             HStack(spacing: 0) {
                 posterMetric("里程", String(format: "%.1f km", detail.distanceKm))
                 posterMetric("时长", Formatters.formatDuration(minutes: detail.durationMin))
-                posterMetric("能耗", detail.avgEfficiencyWhKm.map { "\($0) Wh/km" } ?? "--")
+                posterMetric("能耗", detail.displayAvgEfficiencyKwh100km.map { String(format: "%.1f kWh/100km", $0) } ?? "--")
             }
             .padding(.vertical, 12)
             .background(Color(hex: 0xF8FAFC))
@@ -295,7 +295,7 @@ struct DriveSharePosterView: View {
 
     private var primaryValue: String {
         switch config.primaryMetric {
-        case "efficiency": return detail.avgEfficiencyWhKm.map(String.init) ?? "--"
+        case "efficiency": return detail.displayAvgEfficiencyKwh100km.map { String(format: "%.1f", $0) } ?? "--"
         case "duration": return Formatters.formatDuration(minutes: detail.durationMin)
         default: return String(format: "%.1f", detail.distanceKm)
         }
@@ -303,7 +303,7 @@ struct DriveSharePosterView: View {
 
     private var primaryUnit: String {
         switch config.primaryMetric {
-        case "efficiency": return "Wh/km"
+        case "efficiency": return "kWh/100km"
         case "duration": return ""
         default: return "km"
         }

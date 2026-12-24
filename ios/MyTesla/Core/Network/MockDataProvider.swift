@@ -282,6 +282,7 @@ final class MockDataProvider {
                 durationMin: d.durationMin,
                 distanceKm: d.distanceKm ?? 33.0,
                 efficiencyWhKm: d.efficiencyWhKm ?? 155,
+                efficiencyKwh100km: ((Double(d.efficiencyWhKm ?? 155)) / 10.0),
                 startAddress: d.startAddress ?? "陆家嘴金融城, 上海市",
                 endAddress: d.endAddress ?? "家",
                 startLat: d.startLat, startLon: d.startLon,
@@ -380,6 +381,7 @@ final class MockDataProvider {
             avgElectricityPrice: price,
             energyConsumedKwh: 5.1,
             avgEfficiencyWhKm: item?.efficiencyWhKm ?? 155,
+            avgEfficiencyKwh100km: Double(item?.efficiencyWhKm ?? 155) / 10.0,
             rangeAchievementPct: 89,
             regenKwh: 2.10,
             driveCost: cost,
@@ -541,8 +543,9 @@ final class MockDataProvider {
         return StatsSummaryResponse(
             period: period,
             overview: StatsOverview(
-                distanceKm: 180,
+                distanceKm: 180.0,
                 efficiencyWhKm: 162,
+                efficiencyKwh100km: 16.2,
                 tripCount: 5,
                 durationHours: 5.7,
                 estimatedCost: estCostRounded,
@@ -608,6 +611,7 @@ final class MockDataProvider {
             totalDistanceKm: (total * 10).rounded() / 10,
             avgDailyDistanceKm: days.isEmpty ? 0 : ((total / Double(days.count)) * 10).rounded() / 10,
             efficiencyWhKm: days.isEmpty ? nil : 162,
+            efficiencyKwh100km: days.isEmpty ? nil : 16.2,
             tripCount: trips,
             days: days
         )
@@ -629,6 +633,7 @@ final class MockDataProvider {
             mode: "year", year: year,
             totalDistanceKm: (total * 10).rounded() / 10,
             efficiencyWhKm: 158,
+            efficiencyKwh100km: 15.8,
             tripCount: months.map(\.trips).reduce(0, +),
             months: months
         )

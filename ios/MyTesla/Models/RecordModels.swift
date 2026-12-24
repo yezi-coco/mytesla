@@ -82,6 +82,7 @@ struct RecentDriveSummary: Codable, Equatable {
     let durationMin: Double
     let distanceKm: Double
     let efficiencyWhKm: Int?
+    let efficiencyKwh100km: Double?
     let startAddress: String
     let endAddress: String
     let startLat: Double?
@@ -91,6 +92,10 @@ struct RecentDriveSummary: Codable, Equatable {
     let needsGeocode: Bool
     let routePoints: [CoordPoint]
 
+    var displayEfficiencyKwh100km: Double? {
+        efficiencyKwh100km ?? efficiencyWhKm.map { Double($0) / 10.0 }
+    }
+
     enum CodingKeys: String, CodingKey {
         case driveId = "drive_id"
         case startDate = "start_date"
@@ -98,6 +103,7 @@ struct RecentDriveSummary: Codable, Equatable {
         case durationMin = "duration_min"
         case distanceKm = "distance_km"
         case efficiencyWhKm = "efficiency_wh_km"
+        case efficiencyKwh100km = "efficiency_kwh_100km"
         case startAddress = "start_address"
         case endAddress = "end_address"
         case startLat = "start_lat"
@@ -140,7 +146,12 @@ struct TimelineItem: Codable, Identifiable, Equatable {
     let driveId: Int?
     let distanceKm: Double?
     let efficiencyWhKm: Int?
+    let efficiencyKwh100km: Double?
     let startAddress: String?
+
+    var displayEfficiencyKwh100km: Double? {
+        efficiencyKwh100km ?? efficiencyWhKm.map { Double($0) / 10.0 }
+    }
     let endAddress: String?
     let startLat: Double?
     let startLon: Double?
@@ -185,6 +196,7 @@ struct TimelineItem: Codable, Identifiable, Equatable {
         case driveId = "drive_id"
         case distanceKm = "distance_km"
         case efficiencyWhKm = "efficiency_wh_km"
+        case efficiencyKwh100km = "efficiency_kwh_100km"
         case startAddress = "start_address"
         case endAddress = "end_address"
         case startLat = "start_lat"
@@ -225,6 +237,7 @@ struct TimelineItem: Codable, Identifiable, Equatable {
         driveId: Int?,
         distanceKm: Double?,
         efficiencyWhKm: Int?,
+        efficiencyKwh100km: Double? = nil,
         startAddress: String?,
         endAddress: String?,
         startLat: Double?,
@@ -263,6 +276,7 @@ struct TimelineItem: Codable, Identifiable, Equatable {
         self.driveId = driveId
         self.distanceKm = distanceKm
         self.efficiencyWhKm = efficiencyWhKm
+        self.efficiencyKwh100km = efficiencyKwh100km
         self.startAddress = startAddress
         self.endAddress = endAddress
         self.startLat = startLat

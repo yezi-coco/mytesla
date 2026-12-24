@@ -29,7 +29,7 @@ struct StatsSummaryView: View {
             HStack(spacing: 14) {
                 accentMetricColumn(
                     barColor: AppTheme.blue,
-                    value: ov.distanceKm >= 100 ? String(format: "%.0f", ov.distanceKm) : String(format: "%.1f", ov.distanceKm),
+                    value: String(format: "%.1f", ov.distanceKm),
                     unit: "km",
                     icon: "road.lanes",
                     iconColor: AppTheme.blue,
@@ -37,8 +37,8 @@ struct StatsSummaryView: View {
                 )
                 accentMetricColumn(
                     barColor: AppTheme.green,
-                    value: ov.efficiencyWhKm.map(String.init) ?? "--",
-                    unit: "Wh/km",
+                    value: ov.displayEfficiencyKwh100km.map { String(format: "%.1f", $0) } ?? "--",
+                    unit: "kWh/100km",
                     icon: "leaf.fill",
                     iconColor: AppTheme.green,
                     label: "行车能耗"
@@ -107,7 +107,7 @@ struct StatsSummaryView: View {
                         Text("\(item.label) \(item.pct)%")
                             .appFont(size: 11.5, weight: .semibold)
                             .foregroundStyle(AppTheme.textPrimary)
-                        Text(item.distanceKm >= 100 ? String(format: "%.0fkm", item.distanceKm) : String(format: "%.1fkm", item.distanceKm))
+                        Text(String(format: "%.1fkm", item.distanceKm))
                             .appFont(size: 11, design: .rounded)
                             .monospacedDigit()
                             .foregroundStyle(AppTheme.textSecondary)

@@ -122,6 +122,7 @@ async def _fetch_drive_items(
         range_used = max(0.0, float(s_range) - float(e_range)) if (s_range is not None and e_range is not None) else 0.0
         energy = range_used * eff
         wh_per_km = int(round(energy * 1000.0 / dist)) if (dist > 0 and energy > 0) else None
+        kwh_per_100km = round(energy * 100.0 / dist, 1) if (dist > 0 and energy > 0) else None
         soc_delta = (int(r["end_soc"]) - int(r["start_soc"])) if (r["start_soc"] is not None and r["end_soc"] is not None) else None
 
         items.append(
@@ -134,6 +135,7 @@ async def _fetch_drive_items(
                 "duration_min": round(float(r["duration_min"] or 0.0), 1),
                 "distance_km": round(dist, 1),
                 "efficiency_wh_km": wh_per_km,
+                "efficiency_kwh_100km": kwh_per_100km,
                 "soc_delta": soc_delta,
                 "start_address": s_addr,
                 "end_address": e_addr,
@@ -430,7 +432,9 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         s_range = row["start_rated_range_km"] if row["start_rated_range_km"] is not None else row["start_ideal_range_km"]
         e_range = row["end_rated_range_km"] if row["end_rated_range_km"] is not None else row["end_ideal_range_km"]
         range_used = max(0.0, float(s_range) - float(e_range)) if (s_range is not None and e_range is not None) else 0.0
-        wh_per_km = int(round(range_used * eff * 1000.0 / dist)) if (dist > 0 and range_used > 0) else None
+        energy = range_used * eff
+        wh_per_km = int(round(energy * 1000.0 / dist)) if (dist > 0 and energy > 0) else None
+        kwh_per_100km = round(energy * 100.0 / dist, 1) if (dist > 0 and energy > 0) else None
 
         drive_payload = {
             "drive_id": int(row["id"]),
@@ -439,6 +443,7 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
             "duration_min": round(float(row["duration_min"] or 0.0), 1),
             "distance_km": round(dist, 1),
             "efficiency_wh_km": wh_per_km,
+            "efficiency_kwh_100km": kwh_per_100km,
             "start_address": s_addr,
             "end_address": e_addr,
             "start_lat": slat,

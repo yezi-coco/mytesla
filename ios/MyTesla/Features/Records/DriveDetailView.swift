@@ -224,7 +224,7 @@ struct DriveDetailView: View {
                         }
                     }
                     if let sr = d.startRangeKm, let er = d.endRangeKm {
-                        Text(String(format: "续航 %.0f → %.0f km", sr, er))
+                        Text(String(format: "续航 %.1f → %.1f km", sr, er))
                             .appFont(size: 11)
                             .foregroundStyle(AppTheme.textSecondary)
                             .monospacedDigit()
@@ -265,9 +265,9 @@ struct DriveDetailView: View {
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(d.avgEfficiencyWhKm.map(String.init) ?? "--")
+                    Text(d.displayAvgEfficiencyKwh100km.map { String(format: "%.1f", $0) } ?? "--")
                         .numericFont(size: 24)
-                    Text("Wh/km").appFont(size: 11).foregroundStyle(AppTheme.textSecondary)
+                    Text("kWh/100km").appFont(size: 10.5).foregroundStyle(AppTheme.textSecondary)
                 }
 
                 // Achievement ring
@@ -302,7 +302,7 @@ struct DriveDetailView: View {
                 VStack(spacing: 7) {
                     kvRow("续航消耗", String(format: "%.1f km", d.rangeUsedKm ?? 0))
                     kvRow("消耗电量", String(format: "%.1f kWh", d.energyConsumedKwh))
-                    kvRow("动能回收", String(format: "%.2f kWh", d.regenKwh), valueColor: AppTheme.darkGreen)
+                    kvRow("动能回收", String(format: "%.1f kWh", d.regenKwh), valueColor: AppTheme.darkGreen)
                     kvRow("行车费用", Formatters.formatCurrency(d.driveCost))
                 }
             }
@@ -317,7 +317,7 @@ struct DriveDetailView: View {
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(String(format: "%.0f", d.avgSpeedKmh))
+                    Text(String(format: "%.1f", d.avgSpeedKmh))
                         .numericFont(size: 24)
                     Text("km/h").appFont(size: 11).foregroundStyle(AppTheme.textSecondary)
                 }
@@ -399,8 +399,8 @@ struct DriveDetailView: View {
                 Image(systemName: "thermometer.medium")
                     .font(.system(size: 13))
                     .foregroundStyle(AppTheme.blue)
-                let outT = d.outsideTempAvg.map { String(format: "%.0f°", $0) } ?? "--"
-                let inT = d.insideTempAvg.map { String(format: "%.0f°C", $0) } ?? "--"
+                let outT = d.outsideTempAvg.map { String(format: "%.1f°", $0) } ?? "--"
+                let inT = d.insideTempAvg.map { String(format: "%.1f°C", $0) } ?? "--"
                 Text("车外 \(outT) · 车内 \(inT)")
                     .appFont(size: 12.5, weight: .medium)
                     .foregroundStyle(AppTheme.textPrimary)
@@ -469,7 +469,7 @@ struct DriveDetailView: View {
                         .annotation(position: .top, spacing: 6, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                             tooltipPill(
                                 time: formattedPointTime(sel, driveStartISO: d.startDate),
-                                value: "\(Int(sel.v.rounded())) km/h",
+                                value: String(format: "%.1f km/h", sel.v),
                                 accent: AppTheme.blue
                             )
                         }
@@ -592,13 +592,24 @@ struct DriveDetailView: View {
     }
 
     private func tooltipPill(time: String, value: String, accent: Color) -> some View {
-        Text("\(time) · \(value)")
-            .appFont(size: 10.5, weight: .semibold, design: .rounded)
-            .monospacedDigit()
-            .foregroundStyle(accent)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .liquidGlassCapsule(interactive: false)
+        HStack(spacing: 5) {
+            Circle()
+                .fill(accent)
+                .frame(width: 6, height: 6)
+            Text(time)
+                .appFont(size: 10.5, weight: .medium, design: .rounded)
+                .foregroundStyle(AppTheme.textSecondary)
+            Text(value)
+                .appFont(size: 11, weight: .bold, design: .rounded)
+                .foregroundStyle(AppTheme.textPrimary)
+        }
+        .monospacedDigit()
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color.white)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(accent.opacity(0.32), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.10), radius: 6, x: 0, y: 2)
     }
 
     private func chartCard<Content: View>(title: String, badge: String, accent: Color, @ViewBuilder content: () -> Content) -> some View {

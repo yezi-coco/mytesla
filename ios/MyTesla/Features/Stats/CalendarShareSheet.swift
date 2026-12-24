@@ -180,7 +180,7 @@ struct CalendarShareSheet: View {
 
             HStack {
                 posterKPI("日均", String(format: "%.1f km", monthData?.avgDailyDistanceKm ?? 0))
-                posterKPI("能耗", (monthData?.efficiencyWhKm).map { "\($0) Wh/km" } ?? "--")
+                posterKPI("能耗", (monthData?.displayEfficiencyKwh100km).map { String(format: "%.1f kWh/100km", $0) } ?? "--")
                 posterKPI("行程数", "\(monthData?.tripCount ?? 0) 次")
             }
         }
@@ -213,7 +213,7 @@ struct CalendarShareSheet: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 Spacer()
-                Text(String(format: "%.0f km", yearData?.totalDistanceKm ?? 0))
+                Text(String(format: "%.1f km", yearData?.totalDistanceKm ?? 0))
                     .numericFont(size: 22)
                     .foregroundStyle(AppTheme.blue)
             }
@@ -240,7 +240,7 @@ struct CalendarShareSheet: View {
                             }
                         }
                         .frame(height: 10)
-                        Text(m.distanceKm > 0 ? String(format: "%.0f km", m.distanceKm) : "--")
+                        Text(m.distanceKm > 0 ? String(format: "%.1f km", m.distanceKm) : "--")
                             .appFont(size: 10.5, weight: .medium, design: .rounded)
                             .foregroundStyle(AppTheme.textSecondary)
                             .monospacedDigit()
@@ -254,8 +254,8 @@ struct CalendarShareSheet: View {
             Divider()
 
             HStack {
-                posterKPI("总里程", String(format: "%.0f km", yearData?.totalDistanceKm ?? 0))
-                posterKPI("能耗", (yearData?.efficiencyWhKm).map { "\($0) Wh/km" } ?? "--")
+                posterKPI("总里程", String(format: "%.1f km", yearData?.totalDistanceKm ?? 0))
+                posterKPI("能耗", (yearData?.displayEfficiencyKwh100km).map { String(format: "%.1f kWh/100km", $0) } ?? "--")
                 posterKPI("行程数", "\(yearData?.tripCount ?? 0) 次")
             }
         }

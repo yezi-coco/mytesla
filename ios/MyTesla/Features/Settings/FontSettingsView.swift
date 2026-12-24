@@ -11,6 +11,7 @@ struct FontSettingsView: View {
     @State private var chineseOnly: Bool = true
     @State private var showSystemFontPicker = false
     @State private var showFileImporter = false
+    @State private var isImportingFont = false
     @State private var errorMessage: String?
     @State private var toastMessage: String?
 
@@ -96,7 +97,12 @@ struct FontSettingsView: View {
         }
         .fileImporter(
             isPresented: $showFileImporter,
-            allowedContentTypes: [.font],
+            allowedContentTypes: [
+                .font,
+                UTType(filenameExtension: "ttf"),
+                UTType(filenameExtension: "otf"),
+                UTType(filenameExtension: "ttc")
+            ].compactMap { $0 },
             allowsMultipleSelection: false
         ) { result in
             handleFontImport(result)
@@ -146,7 +152,7 @@ struct FontSettingsView: View {
 
                 HStack(spacing: 0) {
                     previewMetric(value: "33.0", unit: "km", label: "行驶里程")
-                    previewMetric(value: "155", unit: "Wh/km", label: "平均能耗")
+                    previewMetric(value: "15.5", unit: "kWh/100km", label: "平均能耗")
                     previewMetric(value: "51", unit: "min", label: "行程时长")
                 }
                 .padding(.vertical, 7)
@@ -524,10 +530,18 @@ struct FontSettingsView: View {
                 showFileImporter = true
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text("从「文件」导入字体 (.ttf / .otf)")
-                        .appFont(size: 14, weight: .semibold)
+                    if isImportingFont {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(AppTheme.blue)
+                        Text("正在导入字体...")
+                            .appFont(size: 14, weight: .semibold)
+                    } else {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("从「文件」导入字体 (.ttf / .otf)")
+                            .appFont(size: 14, weight: .semibold)
+                    }
                 }
                 .foregroundStyle(AppTheme.blue)
                 .frame(maxWidth: .infinity)
@@ -536,6 +550,7 @@ struct FontSettingsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
+            .disabled(isImportingFont)
 
             if !appState.importedFonts.isEmpty {
                 Divider().padding(.vertical, 2)
@@ -601,12 +616,17 @@ struct FontSettingsView: View {
             errorMessage = err.localizedDescription
         case .success(let urls):
             guard let url = urls.first else { return }
-            do {
-                let record = try appState.importCustomFont(from: url)
-                applyFont(record.id)
-                Task { await showToast("已导入 \(record.displayName)") }
-            } catch {
-                errorMessage = error.localizedDescription
+            isImportingFont = true
+            Task {
+                do {
+                    let record = try await appState.importCustomFont(from: url)
+                    isImportingFont = false
+                    applyFont(record.id)
+                    await showToast("已导入 \(record.displayName)")
+                } catch {
+                    isImportingFont = false
+                    errorMessage = error.localizedDescription
+                }
             }
         }
     }
