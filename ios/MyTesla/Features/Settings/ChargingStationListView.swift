@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct ChargingStationListView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @StateObject private var vm = SettingsViewModel()
 
+    @State private var actionSheetRule: ChargingStationRule? = nil
     @State private var editingRule: ChargingStationRule? = nil
     @State private var pendingDeleteRule: ChargingStationRule? = nil
     @State private var mutationError: String? = nil
@@ -24,7 +26,6 @@ struct ChargingStationListView: View {
                             title: "暂无已配置的充电站",
                             subtitle: "当你在同一充电站充电 ≥ 2 次时，「记录」页顶部会自动提醒你设置分时电价。"
                         )
-                        footerNote
                     }
                     .padding(.horizontal, AppTheme.pagePadding)
                     .padding(.bottom, AppTheme.scrollBottomInset)
@@ -32,37 +33,15 @@ struct ChargingStationListView: View {
                 .contentMargins(.top, 54, for: .scrollContent)
                 .contentMargins(.top, 54, for: .scrollIndicators)
             } else {
-                List {
-                    ForEach(vm.chargingStations) { station in
-                        stationCard(station)
-                            .listRowInsets(EdgeInsets(top: 6, leading: AppTheme.pagePadding, bottom: 6, trailing: AppTheme.pagePadding))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button {
-                                    pendingDeleteRule = station
-                                } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                                .tint(AppTheme.red)
-
-                                Button {
-                                    editingRule = station
-                                } label: {
-                                    Label("编辑", systemImage: "pencil")
-                                }
-                                .tint(AppTheme.teal)
-                            }
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        ForEach(vm.chargingStations) { station in
+                            stationCard(station)
+                        }
                     }
-
-                    footerNote
-                        .listRowInsets(EdgeInsets(top: 10, leading: AppTheme.pagePadding, bottom: AppTheme.scrollBottomInset, trailing: AppTheme.pagePadding))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    .padding(.horizontal, AppTheme.pagePadding)
+                    .padding(.bottom, AppTheme.scrollBottomInset)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .background(AppTheme.pageBackground)
                 .contentMargins(.top, 54, for: .scrollContent)
                 .contentMargins(.top, 54, for: .scrollIndicators)
             }
@@ -80,6 +59,30 @@ struct ChargingStationListView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $actionSheetRule) { rule in
+            StationActionBottomSheet(
+                station: rule,
+                onEdit: {
+                    actionSheetRule = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                        editingRule = rule
+                    }
+                },
+                onDelete: {
+                    actionSheetRule = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                        pendingDeleteRule = rule
+                    }
+                },
+                onCancel: {
+                    actionSheetRule = nil
+                }
+            )
+            .presentationDetents([.height(274)])
+            .presentationCornerRadius(24)
+            .presentationBackground(.clear)
+            .presentationDragIndicator(.hidden)
+        }
         .sheet(item: $editingRule) { rule in
             ChargingStationRuleEditSheet(existing: rule) {
                 Task { await vm.loadChargingStations(api: appState.apiClient) }
@@ -118,91 +121,225 @@ struct ChargingStationListView: View {
         .task { await vm.loadChargingStations(api: appState.apiClient) }
     }
 
-    private var footerNote: some View {
-        Text("说明：左滑卡片可编辑分时规则或删除（删除不影响历史充电费用记录）。")
-            .appFont(size: 12)
-            .foregroundStyle(AppTheme.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 6)
-    }
-
     private func stationCard(_ station: ChargingStationRule) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Text(station.name)
-                    .appFont(size: 15.5, weight: .bold)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .lineLimit(1)
-                Text("半径 \(station.radiusM)m")
-                    .appFont(size: 10.5, weight: .medium)
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(AppTheme.metricBoxBackground)
-                    .clipShape(Capsule())
-                Spacer(minLength: 0)
-            }
+            Text(station.name)
+                .appFont(size: 15.5, weight: .bold)
+                .foregroundStyle(AppTheme.textPrimary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             Divider()
 
-            tariffChart24h(slots: station.slots)
+            TariffScrollChartView(slots: station.slots)
         }
         .appCard(padding: 14)
+        .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.38).onEnded { _ in
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                actionSheetRule = station
+            }
+        )
     }
 
-    private func tariffChart24h(slots: [ChargingTariffSlot]) -> some View {
+    private func deleteStation(_ rule: ChargingStationRule) async {
+        pendingDeleteRule = nil
+        do {
+            try await appState.apiClient.deleteChargingStation(id: rule.id)
+            appState.notifyRecordsChanged()
+            await vm.loadChargingStations(api: appState.apiClient)
+        } catch {
+            mutationError = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Adaptive Horizontal Scrollable 24h Tariff Bar Chart
+
+private struct TariffScrollChartView: View {
+    let slots: [ChargingTariffSlot]
+
+    private let maxBarH: CGFloat = 58
+    private let plotHeight: CGFloat = 92
+    private let axisHeight: CGFloat = 16
+    private let barSpacing: CGFloat = 6
+
+    private var nowMinutes: Double {
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return Double((comps.hour ?? 0) * 60 + (comps.minute ?? 0))
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let availW = max(120, geo.size.width)
+            let layout = computeLayout(availableWidth: availW)
+
+            if layout.isScrollable {
+                ZStack {
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            chartContent(layout: layout, includeScrollIds: true)
+                                .padding(.trailing, 4)
+                        }
+                        .onAppear {
+                            if let activeId = layout.activeSlotId {
+                                DispatchQueue.main.async {
+                                    proxy.scrollTo(activeId.uuidString, anchor: .center)
+                                }
+                            }
+                        }
+                    }
+
+                    // Subtle fade edge masks indicating horizontal overflow
+                    HStack {
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.88), Color.white.opacity(0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 14)
+                        Spacer()
+                        LinearGradient(
+                            colors: [Color.white.opacity(0), Color.white.opacity(0.92)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 20)
+                    }
+                    .allowsHitTesting(false)
+                }
+            } else {
+                chartContent(layout: layout, includeScrollIds: false)
+            }
+        }
+        .frame(height: plotHeight + 4 + axisHeight)
+    }
+
+    private struct SlotBarLayout: Identifiable {
+        let id: UUID
+        let slot: ChargingTariffSlot
+        let width: CGFloat
+        let startX: CGFloat
+        let barHeight: CGFloat
+        let label: String
+        let tier: (topColor: Color, bottomColor: Color, textColor: Color)
+    }
+
+    private struct ChartLayout {
+        let bars: [SlotBarLayout]
+        let totalWidth: CGFloat
+        let isScrollable: Bool
+        let nowX: CGFloat
+        let activeSlotId: UUID?
+    }
+
+    private func computeLayout(availableWidth: CGFloat) -> ChartLayout {
         let prices = slots.map(\.unitPrice)
         let minP = prices.min() ?? 0
         let maxP = prices.max() ?? 0
         let chartCeil = max(maxP * 1.05, 0.5)
-        let maxBarH: CGFloat = 56
-        let plotHeight: CGFloat = maxBarH + 26
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: Date())
-        let nowMin = CGFloat((comps.hour ?? 0) * 60 + (comps.minute ?? 0))
 
-        let needsTwoLineAxis = slots.contains { slot in
-            let spanFrac = Double(max(0, min(1440, slot.endMin)) - max(0, min(1440, slot.startMin))) / 1440.0
+        let totalGap = barSpacing * CGFloat(max(0, slots.count - 1))
+        let naturalWidths: [CGFloat] = slots.map { slot in
             let s = formatCompactEdge(slot.startMin)
             let e = formatCompactEdge(slot.endMin)
-            return (s.contains(":") || e.contains(":")) && spanFrac < 0.19
+            let hasMin = s.contains(":") || e.contains(":")
+            let minW: CGFloat = hasMin ? 72 : 52
+            let spanMin = max(15, min(1440, slot.endMin) - max(0, min(1440, slot.startMin)))
+            let spanHours = CGFloat(spanMin) / 60.0
+            let natural = max(minW, min(92, minW + max(0, spanHours - 1.0) * 6.5))
+            return natural
         }
-        let axisHeight: CGFloat = needsTwoLineAxis ? 24 : 14
 
-        return VStack(spacing: 4) {
-            GeometryReader { geo in
-                let totalW = geo.size.width
-                let nowX = max(0, min(totalW, (nowMin / 1440.0) * totalW))
-                let pillCenterX = min(max(18, nowX), max(18, totalW - 18))
+        let naturalTotal = naturalWidths.reduce(0, +) + totalGap
+        let isScrollable = naturalTotal > availableWidth + 0.5
 
-                ZStack(alignment: .bottomLeading) {
-                    // Subtle dashed grid line
-                    Path { p in
-                        p.move(to: CGPoint(x: 0, y: 18))
-                        p.addLine(to: CGPoint(x: totalW, y: 18))
-                    }
-                    .stroke(Color.black.opacity(0.055), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
+        let finalWidths: [CGFloat]
+        if isScrollable || slots.isEmpty {
+            finalWidths = naturalWidths
+        } else {
+            let totalDuration = max(1.0, Double(slots.reduce(0) { $0 + max(15, $1.endMin - $1.startMin) }))
+            let usable = max(1, availableWidth - totalGap)
+            finalWidths = slots.map { slot in
+                let dur = Double(max(15, slot.endMin - slot.startMin))
+                return max(44, usable * CGFloat(dur / totalDuration))
+            }
+        }
 
-                    // Stepped colored tariff bars
-                    ForEach(slots) { slot in
-                        let startFrac = CGFloat(max(0, min(1440, slot.startMin))) / 1440.0
-                        let endFrac = CGFloat(max(0, min(1440, slot.endMin))) / 1440.0
-                        let spanFrac = max(0.02, endFrac - startFrac)
-                        let rawW = spanFrac * totalW
-                        let barW = max(6, rawW - 3)
-                        let leftX = startFrac * totalW + 1.5
-                        let tier = tariffTier(price: slot.unitPrice, minP: minP, maxP: maxP)
-                        let hRatio: CGFloat = (maxP - minP < 0.01)
-                            ? 0.58
-                            : CGFloat(0.34 + 0.66 * (slot.unitPrice / chartCeil))
-                        let barH = max(16, maxBarH * hRatio)
+        var bars: [SlotBarLayout] = []
+        var cursorX: CGFloat = 0
+        var nowX: CGFloat = 0
+        var activeSlotId: UUID? = slots.last?.id
+        let curMin = nowMinutes
 
-                        VStack(spacing: 2.5) {
-                            Text(String(format: "¥%.2f", slot.unitPrice))
-                                .appFont(size: spanFrac < 0.12 ? 9 : 10, weight: .bold, design: .rounded)
+        for (idx, slot) in slots.enumerated() {
+            let w = finalWidths[idx]
+            let sStr = formatCompactEdge(slot.startMin)
+            let eStr = formatCompactEdge(slot.endMin)
+            let tier = tariffTier(price: slot.unitPrice, minP: minP, maxP: maxP)
+            let hRatio: CGFloat = (maxP - minP < 0.01)
+                ? 0.58
+                : CGFloat(0.36 + 0.64 * (slot.unitPrice / chartCeil))
+            let barH = max(20, maxBarH * hRatio)
+
+            bars.append(
+                SlotBarLayout(
+                    id: slot.id,
+                    slot: slot,
+                    width: w,
+                    startX: cursorX,
+                    barHeight: barH,
+                    label: "\(sStr)-\(eStr)",
+                    tier: tier
+                )
+            )
+
+            let sMin = Double(max(0, min(1440, slot.startMin)))
+            let eMin = max(sMin + 1.0, Double(min(1440, slot.endMin)))
+            if curMin >= sMin && curMin < eMin {
+                let frac = CGFloat((curMin - sMin) / (eMin - sMin))
+                nowX = cursorX + w * frac
+                activeSlotId = slot.id
+            } else if idx == slots.count - 1 && curMin >= eMin {
+                nowX = cursorX + w - 4
+                activeSlotId = slot.id
+            }
+
+            cursorX += w + (idx < slots.count - 1 ? barSpacing : 0)
+        }
+
+        let totalW = isScrollable ? cursorX : max(cursorX, availableWidth)
+        return ChartLayout(
+            bars: bars,
+            totalWidth: totalW,
+            isScrollable: isScrollable,
+            nowX: max(2, min(totalW - 2, nowX)),
+            activeSlotId: activeSlotId
+        )
+    }
+
+    private func chartContent(layout: ChartLayout, includeScrollIds: Bool) -> some View {
+        let pillCenterX = min(max(20, layout.nowX), max(20, layout.totalWidth - 20))
+        return VStack(alignment: .leading, spacing: 4) {
+            ZStack(alignment: .bottomLeading) {
+                // Subtle dashed guide line
+                Path { p in
+                    p.move(to: CGPoint(x: 0, y: 24))
+                    p.addLine(to: CGPoint(x: layout.totalWidth, y: 24))
+                }
+                .stroke(Color.black.opacity(0.055), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
+
+                // Bars with full un-truncated price labels
+                HStack(alignment: .bottom, spacing: barSpacing) {
+                    ForEach(layout.bars) { bar in
+                        VStack(spacing: 3) {
+                            Text(String(format: "¥%.2f", bar.slot.unitPrice))
+                                .appFont(size: 10.5, weight: .bold, design: .rounded)
                                 .monospacedDigit()
-                                .foregroundStyle(tier.textColor)
+                                .foregroundStyle(bar.tier.textColor)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .fixedSize(horizontal: true, vertical: false)
 
                             UnevenRoundedRectangle(
                                 topLeadingRadius: 6,
@@ -213,82 +350,60 @@ struct ChargingStationListView: View {
                             )
                             .fill(
                                 LinearGradient(
-                                    colors: [tier.topColor, tier.bottomColor],
+                                    colors: [bar.tier.topColor, bar.tier.bottomColor],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
                             )
-                            .frame(height: barH)
+                            .frame(width: bar.width, height: bar.barHeight)
                         }
-                        .frame(width: barW)
-                        .position(x: leftX + barW / 2, y: plotHeight - (barH + 14.5) / 2)
+                        .frame(width: bar.width)
+                        .id(includeScrollIds ? bar.id.uuidString : "\(bar.id.uuidString)_fit")
                     }
-
-                    // Bottom baseline
-                    Rectangle()
-                        .fill(Color.black.opacity(0.08))
-                        .frame(width: totalW, height: 1)
-
-                    // Current time dashed pointer ("现在")
-                    Path { p in
-                        p.move(to: CGPoint(x: nowX, y: 12))
-                        p.addLine(to: CGPoint(x: nowX, y: plotHeight))
-                    }
-                    .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-
-                    Text("现在")
-                        .appFont(size: 8.5, weight: .bold)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5.5)
-                        .padding(.vertical, 1.5)
-                        .background(AppTheme.teal)
-                        .clipShape(Capsule())
-                        .shadow(color: AppTheme.teal.opacity(0.3), radius: 3, x: 0, y: 1)
-                        .position(x: pillCenterX, y: 6.5)
                 }
+
+                // Bottom baseline
+                Rectangle()
+                    .fill(Color.black.opacity(0.08))
+                    .frame(width: layout.totalWidth, height: 1)
+
+                // Current time dashed teal pointer ("现在")
+                Path { p in
+                    p.move(to: CGPoint(x: layout.nowX, y: 14))
+                    p.addLine(to: CGPoint(x: layout.nowX, y: plotHeight))
+                }
+                .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+
+                Text("现在")
+                    .appFont(size: 8.5, weight: .bold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(AppTheme.teal)
+                    .clipShape(Capsule())
+                    .shadow(color: AppTheme.teal.opacity(0.32), radius: 3, x: 0, y: 1)
+                    .position(x: pillCenterX, y: 7.5)
             }
-            .frame(height: plotHeight)
+            .frame(width: layout.totalWidth, height: plotHeight)
 
-            // Style A: Per-bar centered interval labels (hours only unless minutes are present)
-            GeometryReader { geo in
-                let totalW = geo.size.width
-                ZStack(alignment: .topLeading) {
-                    ForEach(slots) { slot in
-                        let startFrac = CGFloat(max(0, min(1440, slot.startMin))) / 1440.0
-                        let endFrac = CGFloat(max(0, min(1440, slot.endMin))) / 1440.0
-                        let spanFrac = max(0.02, endFrac - startFrac)
-                        let width = spanFrac * totalW
-                        let centerX = startFrac * totalW + width / 2
-                        let startStr = formatCompactEdge(slot.startMin)
-                        let endStr = formatCompactEdge(slot.endMin)
-                        let hasMin = startStr.contains(":") || endStr.contains(":")
-                        let wrap = hasMin && Double(spanFrac) < 0.19
-
-                        Group {
-                            if wrap {
-                                Text("\(startStr)-\n\(endStr)")
-                                    .appFont(size: 8.5, weight: .medium, design: .rounded)
-                                    .multilineTextAlignment(.center)
-                                    .lineSpacing(0.5)
-                            } else {
-                                Text("\(startStr)-\(endStr)")
-                                    .appFont(size: spanFrac < 0.12 ? 8.5 : 9.5, weight: .medium, design: .rounded)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
-                            }
-                        }
+            // Centered single-line interval labels
+            HStack(spacing: barSpacing) {
+                ForEach(layout.bars) { bar in
+                    Text(bar.label)
+                        .appFont(size: 9.5, weight: .medium, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(AppTheme.textSecondary)
-                        .frame(width: width)
-                        .position(x: centerX, y: axisHeight / 2)
-                    }
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(width: bar.width)
                 }
             }
-            .frame(height: axisHeight)
+            .frame(width: layout.totalWidth, height: axisHeight)
         }
+        .frame(width: layout.totalWidth)
     }
 
-    /// Formats whole hours without `:00` (e.g. `0`, `6`, `24`), and includes `:mm` only when non-zero (e.g. `8:30`).
+    /// Formats whole hours without `:00` (e.g. `0`, `6`, `24`), and includes `:mm` only when non-zero (e.g. `10:30`).
     private func formatCompactEdge(_ minutes: Int) -> String {
         let clamped = max(0, min(1440, minutes))
         let h = clamped / 60
@@ -298,7 +413,7 @@ struct ChargingStationListView: View {
 
     private func tariffTier(price: Double, minP: Double, maxP: Double) -> (topColor: Color, bottomColor: Color, textColor: Color) {
         let span = maxP - minP
-        let level: Int // 0=cheap(green), 1=mid(orange), 2=high(red)
+        let level: Int
         if span < 0.01 {
             if price <= 0.75 {
                 level = 0
@@ -327,15 +442,113 @@ struct ChargingStationListView: View {
             return (Color(hex: 0xEF4444), Color(hex: 0xFCA5A5), Color(hex: 0xB91C1C))
         }
     }
+}
 
-    private func deleteStation(_ rule: ChargingStationRule) async {
-        pendingDeleteRule = nil
-        do {
-            try await appState.apiClient.deleteChargingStation(id: rule.id)
-            appState.notifyRecordsChanged()
-            await vm.loadChargingStations(api: appState.apiClient)
-        } catch {
-            mutationError = error.localizedDescription
+// MARK: - Long-Press Bottom Action Sheet
+
+private struct StationActionBottomSheet: View {
+    let station: ChargingStationRule
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(Color.black.opacity(0.14))
+                    .frame(width: 36, height: 4)
+                    .padding(.top, 9)
+                    .padding(.bottom, 6)
+
+                VStack(spacing: 2) {
+                    Text(station.name)
+                        .appFont(size: 14.5, weight: .bold)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(1)
+                    Text("半径 \(station.radiusM)m · \(station.slots.count) 个分时时段")
+                        .appFont(size: 11.5)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+
+                Divider()
+
+                Button(action: onEdit) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(AppTheme.teal.opacity(0.14))
+                                .frame(width: 34, height: 34)
+                            Image(systemName: "pencil")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Color(hex: 0x0D9488))
+                        }
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            Text("编辑")
+                                .appFont(size: 15.5, weight: .semibold)
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("修改站点名称、半径或 24 小时分段电价")
+                                .appFont(size: 11.5)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AppTheme.textTertiary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(TactileRowButtonStyle())
+
+                Divider()
+
+                Button(action: onDelete) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(AppTheme.red.opacity(0.12))
+                                .frame(width: 34, height: 34)
+                            Image(systemName: "trash")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(AppTheme.red)
+                        }
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            Text("删除")
+                                .appFont(size: 15.5, weight: .semibold)
+                                .foregroundStyle(AppTheme.red)
+                            Text("删除后历史已记录的充电费用会完整保留")
+                                .appFont(size: 11.5)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(TactileRowButtonStyle())
+            }
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: Color.black.opacity(0.14), radius: 20, x: 0, y: 6)
+
+            Button(action: onCancel) {
+                Text("取消")
+                    .appFont(size: 16, weight: .semibold)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 3)
+            }
+            .buttonStyle(TactileCardButtonStyle())
         }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 10)
     }
 }

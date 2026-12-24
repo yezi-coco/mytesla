@@ -238,7 +238,7 @@ struct ChargeDetailView: View {
                 Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate)
             ]
             if let temp = d.outsideTempAvg {
-                parts.append("\(Int(temp.rounded()))°C")
+                parts.append(String(format: "%.1f°C", temp))
             }
             return parts
         }()
@@ -285,7 +285,7 @@ struct ChargeDetailView: View {
                     .foregroundStyle(AppTheme.green)
 
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(String(format: "+%.2f", d.energyAddedKwh))
+                        Text(String(format: "+%.1f", d.energyAddedKwh))
                             .appFont(size: 30, weight: .bold, design: .rounded)
                             .foregroundStyle(AppTheme.green)
                             .monospacedDigit()
@@ -335,8 +335,8 @@ struct ChargeDetailView: View {
 
             // Row 4: Range delta
             HStack {
-                let sR = d.startRangeKm.map { "\(Int($0.rounded()))" } ?? "--"
-                let eR = d.endRangeKm.map { "\(Int($0.rounded()))" } ?? "--"
+                let sR = d.startRangeKm.map { String(format: "%.1f", $0) } ?? "--"
+                let eR = d.endRangeKm.map { String(format: "%.1f", $0) } ?? "--"
                 Text("续航 \(sR) → \(eR) km")
                     .appFont(size: 12.5, weight: .medium, design: .rounded)
                     .foregroundStyle(AppTheme.textSecondary)
@@ -951,12 +951,23 @@ struct ChargeDetailView: View {
     }
 
     private func tooltipPill(time: String, value: String, accent: Color) -> some View {
-        Text("\(time) · \(value)")
-            .appFont(size: 10.5, weight: .semibold, design: .rounded)
-            .monospacedDigit()
-            .foregroundStyle(accent)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .liquidGlassCapsule(interactive: false)
+        HStack(spacing: 5) {
+            Circle()
+                .fill(accent)
+                .frame(width: 6, height: 6)
+            Text(time)
+                .appFont(size: 10.5, weight: .medium, design: .rounded)
+                .foregroundStyle(AppTheme.textSecondary)
+            Text(value)
+                .appFont(size: 11, weight: .bold, design: .rounded)
+                .foregroundStyle(AppTheme.textPrimary)
+        }
+        .monospacedDigit()
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color.white)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(accent.opacity(0.32), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.10), radius: 6, x: 0, y: 2)
     }
 }

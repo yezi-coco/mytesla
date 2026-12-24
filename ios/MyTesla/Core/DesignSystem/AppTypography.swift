@@ -100,12 +100,15 @@ struct FontOption: Identifiable, Equatable {
 
 enum AppFontError: LocalizedError {
     case invalidFontFile
+    case fileReadFailed(String)
     case registrationFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidFontFile:
             return "无法解析该字体文件，请选择有效的 .ttf 或 .otf 文件。"
+        case .fileReadFailed(let msg):
+            return "无法读取所选字体文件：\(msg)"
         case .registrationFailed(let msg):
             return "字体注册失败：\(msg)"
         }
@@ -129,6 +132,7 @@ enum AppFontCatalog {
 
     private static let stateLock = NSLock()
     private static var _importedRecords: [ImportedFontRecord] = []
+    private static var _importedDescriptors: [String: UIFontDescriptor] = [:]
     private static var _cachedDeviceFonts: [FontOption]?
 
     static let systemOption = FontOption(
@@ -223,9 +227,37 @@ enum AppFontCatalog {
         AppFontResolver.clearCache()
     }
 
+    static func importedDescriptor(for id: String) -> UIFontDescriptor? {
+        stateLock.lock()
+        if let cached = _importedDescriptors[id] {
+            stateLock.unlock()
+            return cached
+        }
+        let record = _importedRecords.first(where: { $0.id == id })
+        stateLock.unlock()
+
+        guard let record else { return nil }
+        let fileURL = customFontsDirectory.appendingPathComponent(record.fileName)
+        guard FileManager.default.fileExists(atPath: fileURL.path),
+              let desc = loadDescriptor(from: fileURL) else {
+            return nil
+        }
+        let uiDesc = desc as UIFontDescriptor
+        stateLock.lock()
+        _importedDescriptors[id] = uiDesc
+        stateLock.unlock()
+        return uiDesc
+    }
+
     static var importedOptions: [FontOption] {
         importedRecords.map { rec in
-            let coverage = glyphCoverage(for: rec.postScriptName)
+            let coverage: (chinese: Bool, english: Bool)
+            if let desc = importedDescriptor(for: rec.id) {
+                let ctFont = CTFontCreateWithFontDescriptor(desc as CTFontDescriptor, 16, nil)
+                coverage = glyphCoverage(ctFont: ctFont)
+            } else {
+                coverage = glyphCoverage(for: rec.postScriptName)
+            }
             return FontOption(
                 id: rec.id,
                 displayName: rec.displayName,
@@ -471,14 +503,46 @@ enum AppFontCatalog {
         return dir
     }
 
+    private static func loadDescriptor(from fileURL: URL) -> CTFontDescriptor? {
+        if let mapped = try? Data(contentsOf: fileURL, options: .mappedIfSafe),
+           let descs = CTFontManagerCreateFontDescriptorsFromData(mapped as CFData) as? [CTFontDescriptor],
+           let first = descs.first {
+            return first
+        }
+        if let descs = CTFontManagerCreateFontDescriptorsFromURL(fileURL as CFURL) as? [CTFontDescriptor],
+           let first = descs.first {
+            return first
+        }
+        return nil
+    }
+
+    private static func hasValidFontMagicBytes(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: 4), header.count == 4 else { return false }
+        let bytes = [UInt8](header)
+        let isTTF = bytes == [0x00, 0x01, 0x00, 0x00]
+        let isOTF = bytes == [0x4F, 0x54, 0x54, 0x4F] // OTTO
+        let isTrue = bytes == [0x74, 0x72, 0x75, 0x65] // true
+        let isTTC = bytes == [0x74, 0x74, 0x63, 0x66] // ttcf
+        return isTTF || isOTF || isTrue || isTTC
+    }
+
     static func registerSavedFonts(_ records: [ImportedFontRecord]) {
         let dir = customFontsDirectory
+        var loadedDescriptors: [String: UIFontDescriptor] = [:]
         for rec in records {
             let fileURL = dir.appendingPathComponent(rec.fileName)
             guard FileManager.default.fileExists(atPath: fileURL.path) else { continue }
             var err: Unmanaged<CFError>?
             _ = CTFontManagerRegisterFontsForURL(fileURL as CFURL, .process, &err)
+            if let desc = loadDescriptor(from: fileURL) {
+                loadedDescriptors[rec.id] = desc as UIFontDescriptor
+            }
         }
+        stateLock.lock()
+        _importedDescriptors = loadedDescriptors
+        stateLock.unlock()
         setImportedRecords(records)
     }
 
@@ -488,41 +552,80 @@ enum AppFontCatalog {
             if accessed { sourceURL.stopAccessingSecurityScopedResource() }
         }
 
-        let ext = sourceURL.pathExtension.lowercased()
-        guard ["ttf", "otf", "ttc"].contains(ext) else {
-            throw AppFontError.invalidFontFile
-        }
+        let rawExt = sourceURL.pathExtension.lowercased()
+        let allowedExts: Set<String> = ["ttf", "otf", "ttc"]
+        let destExt = allowedExts.contains(rawExt) ? rawExt : (rawExt.isEmpty ? "ttf" : rawExt)
 
         let uniqueId = "custom_\(UUID().uuidString.prefix(8).lowercased())"
-        let destName = "\(uniqueId).\(ext)"
+        let destName = "\(uniqueId).\(destExt)"
         let destURL = customFontsDirectory.appendingPathComponent(destName)
         if FileManager.default.fileExists(atPath: destURL.path) {
             try? FileManager.default.removeItem(at: destURL)
         }
-        try FileManager.default.copyItem(at: sourceURL, to: destURL)
 
-        var regErr: Unmanaged<CFError>?
-        let ok = CTFontManagerRegisterFontsForURL(destURL as CFURL, .process, &regErr)
-        if !ok {
-            let cfError = regErr?.takeRetainedValue()
-            let code = cfError.map { CFErrorGetCode($0) } ?? -1
-            if code != 105 { // kCTFontManagerErrorAlreadyRegistered
-                try? FileManager.default.removeItem(at: destURL)
-                let msg = cfError.map { String(CFErrorCopyDescription($0)) } ?? "未知错误"
-                throw AppFontError.registrationFailed(msg)
+        // Safely coordinate reading from Files / iCloud Drive / third-party File Providers
+        var coordError: NSError?
+        var copyError: Error?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(readingItemAt: sourceURL, options: [], error: &coordError) { coordinatedURL in
+            do {
+                try FileManager.default.copyItem(at: coordinatedURL, to: destURL)
+            } catch {
+                do {
+                    let data = try Data(contentsOf: coordinatedURL, options: .mappedIfSafe)
+                    try data.write(to: destURL, options: .atomic)
+                } catch let readErr {
+                    copyError = readErr
+                }
             }
         }
+        if let coordError {
+            try? FileManager.default.removeItem(at: destURL)
+            throw AppFontError.fileReadFailed(coordError.localizedDescription)
+        }
+        if let copyError {
+            try? FileManager.default.removeItem(at: destURL)
+            throw AppFontError.fileReadFailed(copyError.localizedDescription)
+        }
+        guard FileManager.default.fileExists(atPath: destURL.path) else {
+            throw AppFontError.fileReadFailed("目标文件未生成，请确认文件已下载到本机后重试。")
+        }
 
-        guard let descs = CTFontManagerCreateFontDescriptorsFromURL(destURL as CFURL) as? [CTFontDescriptor],
-              let first = descs.first else {
+        // Validate by extension or binary header magic bytes so renamed font files also work
+        if !allowedExts.contains(rawExt) && !hasValidFontMagicBytes(at: destURL) {
             try? FileManager.default.removeItem(at: destURL)
             throw AppFontError.invalidFontFile
         }
 
-        let psName = (CTFontDescriptorCopyAttribute(first, kCTFontNameAttribute) as? String) ?? uniqueId
-        let family = (CTFontDescriptorCopyAttribute(first, kCTFontFamilyNameAttribute) as? String) ?? sourceURL.deletingPathExtension().lastPathComponent
+        // Descriptor-first validation works even if the same font name conflicts with a profile font
+        guard let first = loadDescriptor(from: destURL) else {
+            try? FileManager.default.removeItem(at: destURL)
+            throw AppFontError.invalidFontFile
+        }
+
+        // Best-effort process registration (ignore 105 AlreadyRegistered, 305 DuplicatedName, or conflicts)
+        var regErr: Unmanaged<CFError>?
+        _ = CTFontManagerRegisterFontsForURL(destURL as CFURL, .process, &regErr)
+
+        stateLock.lock()
+        _importedDescriptors[uniqueId] = first as UIFontDescriptor
+        stateLock.unlock()
+
+        let ctFont = CTFontCreateWithFontDescriptor(first, 16, nil)
+        let psName = (CTFontDescriptorCopyAttribute(first, kCTFontNameAttribute) as? String)
+            ?? (CTFontCopyPostScriptName(ctFont) as String)
+        let family = (CTFontDescriptorCopyAttribute(first, kCTFontFamilyNameAttribute) as? String)
+            ?? (CTFontCopyFamilyName(ctFont) as String)
+        let localized = (CTFontCopyLocalizedName(ctFont, kCTFontFamilyNameKey, nil) as String?)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let baseName = sourceURL.deletingPathExtension().lastPathComponent
-        let display = family.isEmpty ? baseName : family
+        let display: String
+        if let localized, !localized.isEmpty {
+            display = localized
+        } else if !family.isEmpty {
+            display = family
+        } else {
+            display = baseName
+        }
 
         return ImportedFontRecord(
             id: uniqueId,
@@ -538,6 +641,9 @@ enum AppFontCatalog {
         var err: Unmanaged<CFError>?
         _ = CTFontManagerUnregisterFontsForURL(fileURL as CFURL, .process, &err)
         try? FileManager.default.removeItem(at: fileURL)
+        stateLock.lock()
+        _importedDescriptors.removeValue(forKey: record.id)
+        stateLock.unlock()
         invalidateDeviceCache()
     }
 }
@@ -561,6 +667,9 @@ enum AppFontResolver {
         }
         if let sysDesign = option.systemDesign {
             return .system(size: size, weight: weight, design: swiftDesign(from: sysDesign))
+        }
+        if option.isImported, let desc = AppFontCatalog.importedDescriptor(for: option.id) {
+            return Font(UIFont(descriptor: desc.withSize(size), size: size))
         }
         if let ps = option.postScriptName(for: weight), let ui = UIFont(name: ps, size: size) {
             return Font(ui)
@@ -676,6 +785,13 @@ enum AppFontResolver {
             return base.withDesign(sysDesign) ?? base
         }
         let wantsBold = weight == .bold || weight == .heavy || weight == .black || weight == .semibold
+        if opt.isImported, let desc = AppFontCatalog.importedDescriptor(for: opt.id) {
+            let sized = desc.withSize(size)
+            if wantsBold {
+                return sized.withSymbolicTraits(.traitBold) ?? sized
+            }
+            return sized
+        }
         if let ps = opt.postScriptName(for: weight), let ui = UIFont(name: ps, size: size) {
             if opt.weightCount == 1 && wantsBold {
                 return ui.fontDescriptor.withSymbolicTraits(.traitBold) ?? ui.fontDescriptor

@@ -495,10 +495,10 @@ private struct RecentDriveCard: View {
 
                         VStack(spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                Text(drive.efficiencyWhKm.map(String.init) ?? "--")
+                                Text(drive.displayEfficiencyKwh100km.map { String(format: "%.1f", $0) } ?? "--")
                                     .numericFont(size: 22)
-                                Text("Wh/km")
-                                    .appFont(size: 11.5, weight: .medium)
+                                Text("kWh/100km")
+                                    .appFont(size: 11, weight: .medium)
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                             .foregroundStyle(AppTheme.textPrimary)
@@ -970,7 +970,7 @@ struct DriveTimelineCard: View {
                     MetricGrid4Col(items: [
                         MetricBoxItem(icon: "clock.fill", iconColor: AppTheme.orange, value: Formatters.formatDuration(minutes: item.durationMin), label: "时长"),
                         MetricBoxItem(icon: "road.lanes", iconColor: AppTheme.blue, value: String(format: "%.1fkm", item.distanceKm ?? 0), label: "里程"),
-                        MetricBoxItem(icon: "leaf.fill", iconColor: AppTheme.green, value: item.efficiencyWhKm.map { "\($0)Wh/km" } ?? "--", label: "能耗"),
+                        MetricBoxItem(icon: "leaf.fill", iconColor: AppTheme.green, value: item.displayEfficiencyKwh100km.map { String(format: "%.1fkWh", $0) } ?? "--", label: "百公里能耗"),
                         MetricBoxItem(icon: "battery.50percent", iconColor: AppTheme.orange, value: Formatters.formatSignedPercent(item.socDelta), label: "SoC")
                     ])
                 }
@@ -1039,7 +1039,7 @@ struct ParkingTimelineCard: View {
                     MetricGrid4Col(items: [
                         MetricBoxItem(icon: "clock.fill", iconColor: AppTheme.orange, value: Formatters.formatDuration(minutes: item.durationMin), label: "时长"),
                         MetricBoxItem(icon: "road.lanes", iconColor: AppTheme.blue, value: ongoing ? "--" : String(format: "%.1fkm", item.rangeLossKm ?? 0), label: "续航消耗"),
-                        MetricBoxItem(icon: "bolt.fill", iconColor: AppTheme.orange, value: ongoing ? "--" : String(format: "%.2fkWh", item.energyLossKwh ?? 0), label: "消耗电量"),
+                        MetricBoxItem(icon: "bolt.fill", iconColor: AppTheme.orange, value: ongoing ? "--" : String(format: "%.1fkWh", item.energyLossKwh ?? 0), label: "消耗电量"),
                         MetricBoxItem(icon: "battery.50percent", iconColor: AppTheme.orange, value: ongoing ? "--" : Formatters.formatSignedPercent(item.socDelta), label: "SoC")
                     ])
                 }

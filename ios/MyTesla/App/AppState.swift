@@ -118,8 +118,10 @@ final class AppState {
         return "\(cn) / \(en) · \(pct)%"
     }
 
-    func importCustomFont(from url: URL) throws -> ImportedFontRecord {
-        let record = try AppFontCatalog.importFontFile(from: url)
+    func importCustomFont(from url: URL) async throws -> ImportedFontRecord {
+        let record = try await Task.detached(priority: .userInitiated) {
+            try AppFontCatalog.importFontFile(from: url)
+        }.value
         importedFonts.append(record)
         var next = fontConfig
         next.revision += 1

@@ -126,9 +126,6 @@ enum Formatters {
     }
 
     static func formatDistance(_ km: Double) -> String {
-        if km >= 100 && km.rounded() == km {
-            return String(format: "%.0f km", km)
-        }
         return String(format: "%.1f km", km)
     }
 

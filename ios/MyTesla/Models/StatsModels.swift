@@ -20,14 +20,20 @@ struct CategoryBreakdownItem: Codable, Identifiable, Equatable {
 struct StatsOverview: Codable, Equatable {
     let distanceKm: Double
     let efficiencyWhKm: Int?
+    let efficiencyKwh100km: Double?
     let tripCount: Int
     let durationHours: Double
     let estimatedCost: Double?
     let categoryBreakdown: [CategoryBreakdownItem]?
 
+    var displayEfficiencyKwh100km: Double? {
+        efficiencyKwh100km ?? efficiencyWhKm.map { Double($0) / 10.0 }
+    }
+
     enum CodingKeys: String, CodingKey {
         case distanceKm = "distance_km"
         case efficiencyWhKm = "efficiency_wh_km"
+        case efficiencyKwh100km = "efficiency_kwh_100km"
         case tripCount = "trip_count"
         case durationHours = "duration_hours"
         case estimatedCost = "estimated_cost"
@@ -125,8 +131,13 @@ struct CalendarMonthResponse: Codable, Equatable {
     let totalDistanceKm: Double
     let avgDailyDistanceKm: Double
     let efficiencyWhKm: Int?
+    let efficiencyKwh100km: Double?
     let tripCount: Int
     let days: [CalendarDayItem]
+
+    var displayEfficiencyKwh100km: Double? {
+        efficiencyKwh100km ?? efficiencyWhKm.map { Double($0) / 10.0 }
+    }
 
     enum CodingKeys: String, CodingKey {
         case mode
@@ -135,6 +146,7 @@ struct CalendarMonthResponse: Codable, Equatable {
         case totalDistanceKm = "total_distance_km"
         case avgDailyDistanceKm = "avg_daily_distance_km"
         case efficiencyWhKm = "efficiency_wh_km"
+        case efficiencyKwh100km = "efficiency_kwh_100km"
         case tripCount = "trip_count"
         case days
     }
@@ -158,14 +170,20 @@ struct CalendarYearResponse: Codable, Equatable {
     let year: Int
     let totalDistanceKm: Double
     let efficiencyWhKm: Int?
+    let efficiencyKwh100km: Double?
     let tripCount: Int
     let months: [CalendarMonthSummaryItem]
+
+    var displayEfficiencyKwh100km: Double? {
+        efficiencyKwh100km ?? efficiencyWhKm.map { Double($0) / 10.0 }
+    }
 
     enum CodingKeys: String, CodingKey {
         case mode
         case year
         case totalDistanceKm = "total_distance_km"
         case efficiencyWhKm = "efficiency_wh_km"
+        case efficiencyKwh100km = "efficiency_kwh_100km"
         case tripCount = "trip_count"
         case months
     }

@@ -66,7 +66,12 @@ struct DriveDetail: Codable {
     // Analytics fields
     let energyConsumedKwh: Double
     let avgEfficiencyWhKm: Int?
+    let avgEfficiencyKwh100km: Double?
     let rangeAchievementPct: Int?
+
+    var displayAvgEfficiencyKwh100km: Double? {
+        avgEfficiencyKwh100km ?? avgEfficiencyWhKm.map { Double($0) / 10.0 }
+    }
     let regenKwh: Double
     let driveCost: Double?
     let avgSpeedKmh: Double
@@ -114,6 +119,7 @@ struct DriveDetail: Codable {
         case avgElectricityPrice = "avg_electricity_price"
         case energyConsumedKwh = "energy_consumed_kwh"
         case avgEfficiencyWhKm = "avg_efficiency_wh_km"
+        case avgEfficiencyKwh100km = "avg_efficiency_kwh_100km"
         case rangeAchievementPct = "range_achievement_pct"
         case regenKwh = "regen_kwh"
         case driveCost = "drive_cost"
