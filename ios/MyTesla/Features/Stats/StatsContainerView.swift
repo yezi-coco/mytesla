@@ -99,6 +99,9 @@ struct StatsContainerView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         path.append(route)
                     }
+                },
+                onFeeUpdated: {
+                    Task { await vm.loadDayRecords(date: wrapper.id, api: appState.apiClient) }
                 }
             )
         }

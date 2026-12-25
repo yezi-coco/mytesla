@@ -24,7 +24,7 @@ struct ChargingStationListView: View {
                         EmptyStateCard(
                             icon: "bolt.circle",
                             title: "暂无已配置的充电站",
-                            subtitle: "当你在同一充电站充电 ≥ 2 次时，「记录」页顶部会自动提醒你设置分时电价。"
+                            subtitle: "在任意充电记录详情页点击右上角「设分时电价」，即可添加充电站并自动按时段计费。"
                         )
                     }
                     .padding(.horizontal, AppTheme.pagePadding)
