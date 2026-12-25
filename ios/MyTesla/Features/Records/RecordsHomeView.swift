@@ -360,12 +360,13 @@ struct RecordsHomeView: View {
                         if ok { appState.notifyStatsChanged() }
                     }
                 }
-            ) {
+            ) { shouldIgnoreTap in
                 DriveTimelineCard(
                     item: item,
                     isBatchMode: vm.isBatchMode,
                     isSelected: isSelected
                 ) {
+                    guard !shouldIgnoreTap() else { return }
                     if vm.isBatchMode {
                         vm.toggleSelection(driveId: did)
                     } else if openSwipeDriveId == did {
@@ -847,10 +848,11 @@ private struct SwipeableDriveRow<Content: View>: View {
     let isDisabled: Bool
     @Binding var openSwipeDriveId: Int?
     let onSelectCategory: (String?) -> Void
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (_ shouldIgnoreTap: @escaping () -> Bool) -> Content
 
-    @State private var dragOffset: CGFloat = 0
+    @GestureState private var gestureDragX: CGFloat = 0
     @State private var isHorizontalDrag: Bool = false
+    @State private var lastDragEndedAt: Date = .distantPast
 
     private let revealWidth: CGFloat = 198
 
@@ -864,7 +866,7 @@ private struct SwipeableDriveRow<Content: View>: View {
     private var effectiveOffset: CGFloat {
         guard !isDisabled else { return 0 }
         let base: CGFloat = isOpen ? -revealWidth : 0
-        let raw = base + dragOffset
+        let raw = base + gestureDragX
         if raw > 0 { return 0 }
         if raw < -revealWidth {
             return -revealWidth - (abs(raw) - revealWidth) * 0.2
@@ -874,6 +876,10 @@ private struct SwipeableDriveRow<Content: View>: View {
 
     private var revealProgress: CGFloat {
         min(1, max(0, -effectiveOffset / revealWidth))
+    }
+
+    private func shouldIgnoreTap() -> Bool {
+        isHorizontalDrag || Date().timeIntervalSince(lastDragEndedAt) < 0.28
     }
 
     var body: some View {
@@ -888,44 +894,75 @@ private struct SwipeableDriveRow<Content: View>: View {
             .frame(width: revealWidth)
             .opacity(Double(revealProgress))
             .scaleEffect(0.92 + 0.08 * revealProgress, anchor: .trailing)
-            .allowsHitTesting(!isDisabled && effectiveOffset < -20)
+            .allowsHitTesting(!isDisabled && isOpen)
 
-            content()
+            content(shouldIgnoreTap)
                 .offset(x: effectiveOffset)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 16, coordinateSpace: .local)
-                        .onChanged { value in
-                            guard !isDisabled else { return }
-                            if value.startLocation.x < 24 { return }
-                            let dx = value.translation.width
-                            let dy = value.translation.height
-                            if !isHorizontalDrag {
-                                guard abs(dx) > abs(dy) * 1.4 else { return }
-                                // Only intercept leftward drag when closed, or rightward when open
-                                guard (isOpen && dx > 0) || (!isOpen && dx < 0) else { return }
-                                isHorizontalDrag = true
-                            }
-                            dragOffset = dx
-                        }
-                        .onEnded { value in
-                            guard isHorizontalDrag else { return }
-                            let predicted = (isOpen ? -revealWidth : 0) + value.predictedEndTranslation.width
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
-                                if predicted < -revealWidth * 0.42 {
-                                    openSwipeDriveId = driveId
-                                } else if isOpen {
-                                    openSwipeDriveId = nil
-                                }
-                                dragOffset = 0
-                                isHorizontalDrag = false
-                            }
-                        }
-                )
+                .allowsHitTesting(!isHorizontalDrag)
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 14, coordinateSpace: .global)
+                .updating($gestureDragX) { value, state, _ in
+                    guard !isDisabled else { return }
+                    if value.startLocation.x < 24 { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    let horizontalIntent = abs(dx) > 10 && abs(dx) > abs(dy) * 1.25
+                    guard horizontalIntent || isHorizontalDrag else { return }
+                    // Allow leftward drag when closed, or both directions when open
+                    guard isOpen || dx < 0 else { return }
+                    state = dx
+                }
+                .onChanged { value in
+                    guard !isDisabled else { return }
+                    if value.startLocation.x < 24 { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    if !isHorizontalDrag {
+                        guard abs(dx) > 10 && abs(dx) > abs(dy) * 1.25 else { return }
+                        guard isOpen || dx < 0 else { return }
+                        isHorizontalDrag = true
+                    }
+                }
+                .onEnded { value in
+                    guard !isDisabled else { return }
+                    if value.startLocation.x < 24 { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    let wasHorizontal = isHorizontalDrag || (abs(dx) > 16 && abs(dx) > abs(dy) * 1.25)
+                    guard wasHorizontal else {
+                        isHorizontalDrag = false
+                        return
+                    }
+
+                    let base: CGFloat = isOpen ? -revealWidth : 0
+                    let finalX = base + dx
+                    let predictedX = base + value.predictedEndTranslation.width
+                    lastDragEndedAt = Date()
+                    isHorizontalDrag = false
+
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                        if isOpen {
+                            if finalX > -revealWidth * 0.72 || predictedX > -revealWidth * 0.55 {
+                                openSwipeDriveId = nil
+                            } else {
+                                openSwipeDriveId = driveId
+                            }
+                        } else if finalX < -revealWidth * 0.30 || predictedX < -revealWidth * 0.45 {
+                            openSwipeDriveId = driveId
+                        }
+                    }
+                }
+        )
         .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isOpen)
+        .onChange(of: gestureDragX) { _, newValue in
+            if newValue == 0 && isHorizontalDrag {
+                isHorizontalDrag = false
+            }
+        }
         .onChange(of: isDisabled) { _, disabled in
             if disabled {
-                dragOffset = 0
                 isHorizontalDrag = false
             }
         }
@@ -936,7 +973,6 @@ private struct SwipeableDriveRow<Content: View>: View {
         return Button {
             withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
                 openSwipeDriveId = nil
-                dragOffset = 0
                 isHorizontalDrag = false
             }
             onSelectCategory(isActive ? nil : key)
