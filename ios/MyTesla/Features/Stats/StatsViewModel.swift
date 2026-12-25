@@ -91,6 +91,7 @@ final class StatsViewModel: ObservableObject {
     @Published var recentParkings: [TimelineItem] = []
     @Published var dayRecords: DayRecordsResponse?
     @Published var isLoading = false
+    @Published var isRefreshing = false
     @Published var errorMessage: String?
 
     private func rebuildCalendarDisplayModels() {
@@ -105,8 +106,10 @@ final class StatsViewModel: ObservableObject {
         return selectedPeriod.title
     }
 
-    func loadSummary(api: APIClient) async {
-        isLoading = true
+    func loadSummary(api: APIClient, showInitialSpinner: Bool = true) async {
+        if showInitialSpinner || summary == nil {
+            isLoading = true
+        }
         errorMessage = nil
         if !api.isDemoMode && summary == nil {
             if let cached: StatsSummaryResponse = await LocalDiskCache.shared.load(StatsSummaryResponse.self, key: "stats_30d") {
@@ -127,6 +130,24 @@ final class StatsViewModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    /// Cancellation-safe pull-to-refresh matching RecordsViewModel.
+    func refresh(api: APIClient) async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        let start = Date()
+        await Task { @MainActor in
+            await self.loadSummary(api: api, showInitialSpinner: false)
+        }.value
+
+        let elapsed = Date().timeIntervalSince(start)
+        if elapsed < 0.35 {
+            let remainingNs = UInt64((0.35 - elapsed) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: remainingNs)
+        }
     }
 
     func loadRecentMonths(api: APIClient, count: Int = 6, force: Bool = false) async {

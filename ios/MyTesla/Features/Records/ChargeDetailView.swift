@@ -232,10 +232,11 @@ struct ChargeDetailView: View {
 
     // MARK: - Hero Summary Card
     private func heroSummaryCard(_ d: ChargeDetail) -> some View {
+        let isOngoing = d.isOngoing ?? (d.endDate == nil)
         let subtitleParts: [String] = {
             var parts = [
                 Formatters.formatSectionDate(d.startDate),
-                Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate)
+                Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate, isOngoing: isOngoing)
             ]
             if let temp = d.outsideTempAvg {
                 parts.append(String(format: "%.1f°C", temp))
@@ -298,18 +299,32 @@ struct ChargeDetailView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 6) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10.5, weight: .semibold))
-                        Text(Formatters.formatDuration(minutes: d.durationMin))
-                            .appFont(size: 11.5, weight: .semibold, design: .rounded)
-                            .monospacedDigit()
+                    HStack(spacing: 6) {
+                        if isOngoing {
+                            HStack(spacing: 4) {
+                                BreathingDot(color: AppTheme.green)
+                                Text("充电中")
+                                    .appFont(size: 11, weight: .semibold)
+                                    .foregroundStyle(AppTheme.darkGreen)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(AppTheme.green.opacity(0.13))
+                            .clipShape(Capsule())
+                        }
+                        HStack(spacing: 4) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(Formatters.formatDuration(minutes: d.durationMin))
+                                .appFont(size: 11.5, weight: .semibold, design: .rounded)
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(Color(hex: 0x636366))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(AppTheme.metricBoxBackground)
+                        .clipShape(Capsule())
                     }
-                    .foregroundStyle(Color(hex: 0x636366))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3.5)
-                    .background(AppTheme.metricBoxBackground)
-                    .clipShape(Capsule())
 
                     HStack(spacing: 6) {
                         let sStr = d.startBatteryLevel.map { "\($0)%" } ?? "--"
@@ -523,6 +538,7 @@ struct ChargeDetailView: View {
 
     // MARK: - Full-Width Fee Card (NO redundant status pills, NO bottom 3 metrics)
     private func feeCard(_ d: ChargeDetail) -> some View {
+        let isOngoing = d.isOngoing ?? (d.endDate == nil)
         let hasMatchedRule = (d.matchedStationRuleId ?? d.stationRuleId) != nil
         let pf = d.parkingFee ?? 0
 
@@ -553,7 +569,7 @@ struct ChargeDetailView: View {
                             Image(systemName: "bolt.fill")
                                 .font(.system(size: 10.5, weight: .bold))
                         }
-                        Text(hasMatchedRule ? "已套用规则 · 编辑" : "分时计价规则")
+                        Text(hasMatchedRule ? "编辑分时电价" : "设分时电价")
                             .appFont(size: 11.5, weight: .semibold)
                     }
                     .foregroundStyle(hasMatchedRule ? AppTheme.darkGreen : AppTheme.teal)
@@ -628,6 +644,22 @@ struct ChargeDetailView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 14)
+            }
+
+            if isOngoing {
+                HStack(spacing: 6) {
+                    Image(systemName: hasMatchedRule ? "checkmark.circle.fill" : "info.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(hasMatchedRule ? AppTheme.teal : AppTheme.textSecondary)
+                    Text(hasMatchedRule ? "已匹配此充电站分时规则，充电结束后约 2 分钟将自动计算电费" : "现在即可点击右上角「设分时电价」，充电结束后将自动按时段计费")
+                        .appFont(size: 11.5)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(hasMatchedRule ? AppTheme.teal.opacity(0.08) : AppTheme.metricBoxBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
         .appCard(padding: 16)

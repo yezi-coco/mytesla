@@ -20,7 +20,7 @@ final class MockDataProvider {
     var timelineItems: [TimelineItem] = []
     var geofences: [GeofenceItem] = []
     var chargingStations: [ChargingStationRule] = []
-    var dismissedSuggestedStation: Bool = false
+    var savedPlaces: [SavedPlaceItem] = []
     private var nextGeofenceId: Int = 3
     private var nextStationId: Int = 1
 
@@ -217,6 +217,19 @@ final class MockDataProvider {
                 createdAt: iso.string(from: now), updatedAt: iso.string(from: now)
             )
         ]
+
+        savedPlaces = [
+            SavedPlaceItem(
+                placeKey: "home", name: "家", address: "世纪公园, 上海市",
+                latitude: 31.2156, longitude: 121.5533, radiusM: 300,
+                updatedAt: iso.string(from: now)
+            ),
+            SavedPlaceItem(
+                placeKey: "work", name: "公司", address: "陆家嘴金融城, 上海市",
+                latitude: 31.2397, longitude: 121.4998, radiusM: 300,
+                updatedAt: iso.string(from: now)
+            )
+        ]
     }
 
     // Anonymized WGS-84 Shanghai route from Lujiazui to Century Park
@@ -244,7 +257,7 @@ final class MockDataProvider {
 
     func recentDrive() -> RecentDriveResponse {
         guard let d = timelineItems.first(where: { $0.type == "drive" }) else {
-            return RecentDriveResponse(drive: nil, charge: nil, suggestedStation: nil)
+            return RecentDriveResponse(drive: nil, charge: nil)
         }
         let pts = sampleRoute(reverse: false).map { CoordPoint(lat: $0.lat, lon: $0.lon, speed: $0.speed) }
         let samplePower: [Double] = [
@@ -266,14 +279,6 @@ final class MockDataProvider {
             address: "张江科技园超充站, 上海市",
             powerPoints: samplePower
         )
-        let suggestion: SuggestedChargingStation? = (dismissedSuggestedStation || !chargingStations.isEmpty) ? nil : SuggestedChargingStation(
-            name: "张江科技园超充站, 上海市",
-            latitude: 31.2035,
-            longitude: 121.5920,
-            visitCount: 2,
-            sampleChargeId: 901,
-            sampleEnergyKwh: 36.0
-        )
         return RecentDriveResponse(
             drive: RecentDriveSummary(
                 driveId: d.driveId ?? 101,
@@ -290,8 +295,7 @@ final class MockDataProvider {
                 needsGeocode: false,
                 routePoints: pts
             ),
-            charge: mockCharge,
-            suggestedStation: suggestion
+            charge: mockCharge
         )
     }
 
@@ -492,6 +496,7 @@ final class MockDataProvider {
             chargeId: id,
             startDate: item?.startDate ?? iso.string(from: start),
             endDate: item?.endDate ?? iso.string(from: start.addingTimeInterval(48 * 60)),
+            isOngoing: item?.isOngoing ?? false,
             durationMin: item?.durationMin ?? 48,
             chargeType: "超充 DC",
             address: item?.address ?? "陆家嘴超级充电站, 上海市",
@@ -793,5 +798,29 @@ final class MockDataProvider {
 
     func deleteGeofence(id: Int) {
         geofences.removeAll { $0.id == id }
+    }
+
+    func upsertSavedPlace(placeKey: String, payload: SavedPlacePayload) -> SavedPlaceItem {
+        let defaultName = placeKey == "home" ? "家" : "公司"
+        let trimmedName = (payload.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let item = SavedPlaceItem(
+            placeKey: placeKey,
+            name: trimmedName.isEmpty ? defaultName : trimmedName,
+            address: payload.address.trimmingCharacters(in: .whitespacesAndNewlines),
+            latitude: payload.latitude,
+            longitude: payload.longitude,
+            radiusM: payload.radiusM,
+            updatedAt: iso.string(from: now)
+        )
+        if let idx = savedPlaces.firstIndex(where: { $0.placeKey == placeKey }) {
+            savedPlaces[idx] = item
+        } else {
+            savedPlaces.append(item)
+        }
+        return item
+    }
+
+    func deleteSavedPlace(placeKey: String) {
+        savedPlaces.removeAll { $0.placeKey == placeKey }
     }
 }

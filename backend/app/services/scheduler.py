@@ -14,6 +14,7 @@ from app.services.geo import haversine_meters
 from app.services.parking import derive_parking_windows
 from app.services.pricing import ParkingFeeRule, calculate_parking_fee
 from app.services.repository import (
+    auto_classify_commute_drives,
     compute_and_store_charge_tou_cost,
     load_activity_windows,
     parse_tariff_slots,
@@ -54,11 +55,16 @@ class GeofenceParkingSweeper:
             await asyncio.sleep(settings.parking_sweep_interval_sec)
 
     async def sweep_once(self) -> int:
-        """Scan recently completed/ongoing parkings & completed charges (last 48h)."""
+        """Scan recently completed/ongoing parkings, completed charges & recent drives (last 48h)."""
         settled_count = 0
         settled_count += await self._sweep_parking_geofences()
         settled_count += await self._sweep_charging_station_rules()
+        settled_count += await self._sweep_commute_drives()
         return settled_count
+
+    async def _sweep_commute_drives(self) -> int:
+        since = datetime.now(timezone.utc) - timedelta(hours=48)
+        return await auto_classify_commute_drives(self._pool, since_utc=since)
 
     async def _sweep_parking_geofences(self) -> int:
         fences = await self._pool.fetch("SELECT * FROM app_parking_geofences ORDER BY id ASC")

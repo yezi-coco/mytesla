@@ -77,11 +77,22 @@ class ChargingStationRuleItem(BaseModel):
     updated_at: Optional[datetime] = None
 
 
-class DismissStationPayload(BaseModel):
-    name: str = Field(min_length=1, max_length=128)
+class SavedPlacePayload(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=32)
+    address: str = Field(default="", max_length=256)
     latitude: float  # WGS-84
     longitude: float
-    radius_m: int = Field(default=200, ge=50, le=1000)
+    radius_m: int = Field(default=300, ge=50, le=1000)
+
+
+class SavedPlaceItem(BaseModel):
+    place_key: Literal["home", "work"]
+    name: str
+    address: str = ""
+    latitude: float
+    longitude: float
+    radius_m: int
+    updated_at: Optional[datetime] = None
 
 
 class GeofencePayload(BaseModel):

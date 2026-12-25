@@ -105,7 +105,7 @@ async def get_stats_summary(
             COALESCE(SUM(d.distance), 0) AS distance_km
         FROM drives d
         JOIN app_drive_tags t ON t.drive_id = d.id
-        WHERE {' AND '.join(d_where)}
+        WHERE {' AND '.join(d_where)} AND t.category IS NOT NULL
         GROUP BY t.category
         """,
         *d_params,

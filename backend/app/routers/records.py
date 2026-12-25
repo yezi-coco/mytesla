@@ -9,16 +9,20 @@ from app.auth import verify_bearer_token
 from app.config import settings
 from app.db import db
 from app.services.analytics import downsample_indices
-from app.services.geo import geo_cache_key, haversine_meters
+from app.services.geo import geo_cache_key
 from app.services.parking import derive_parking_windows
 from app.services.pricing import resolve_parking_fee_state
 from app.services.repository import (
     get_car_efficiency,
+    load_active_charging_station_rules,
     load_activity_windows,
     load_address_cache_map,
     load_parking_geofences,
+    load_saved_places,
     local_tz,
+    match_charging_station_rule,
     match_parking_geofence,
+    match_saved_place,
     parse_period_bounds,
     resolve_car_id,
     to_utc_aware,
@@ -45,13 +49,17 @@ def _addr_lookup(
 def _addr_lookup_with_geofence(
     cache_map: Dict[str, tuple[str, str]],
     fences: List[Dict[str, Any]],
+    saved_places: List[Dict[str, Any]],
     lat: Optional[float],
     lon: Optional[float],
     fallback: Optional[str],
 ) -> tuple[str, bool, Optional[Dict[str, Any]]]:
-    matched = match_parking_geofence(lat, lon, fences)
-    if matched is not None:
-        return str(matched["name"]), False, matched
+    matched_fence = match_parking_geofence(lat, lon, fences)
+    matched_place = match_saved_place(lat, lon, saved_places)
+    if matched_place is not None:
+        return str(matched_place["name"]), False, matched_fence
+    if matched_fence is not None:
+        return str(matched_fence["name"]), False, matched_fence
     addr, need_geo = _addr_lookup(cache_map, lat, lon, fallback)
     return addr, need_geo, None
 
@@ -63,6 +71,7 @@ async def _fetch_drive_items(
     category: Optional[str],
     eff: float,
     fences: Optional[List[Dict[str, Any]]] = None,
+    saved_places: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     params: List[Any] = [car_id]
     where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
@@ -106,6 +115,8 @@ async def _fetch_drive_items(
     cache_map = await load_address_cache_map(db.pool, coords)
     if fences is None:
         fences = await load_parking_geofences(db.pool)
+    if saved_places is None:
+        saved_places = await load_saved_places(db.pool)
 
     items: List[Dict[str, Any]] = []
     for r in rows:
@@ -113,8 +124,8 @@ async def _fetch_drive_items(
         slon = float(r["start_lon"]) if r["start_lon"] is not None else None
         elat = float(r["end_lat"]) if r["end_lat"] is not None else None
         elon = float(r["end_lon"]) if r["end_lon"] is not None else None
-        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, slat, slon, r["start_address"])
-        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, elat, elon, r["end_address"])
+        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, r["start_address"])
+        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, r["end_address"])
 
         dist = float(r["distance"] or 0.0)
         s_range = r["start_rated_range_km"] if r["start_rated_range_km"] is not None else r["start_ideal_range_km"]
@@ -189,12 +200,18 @@ async def _fetch_charge_items(
 
     coords = [(float(r["lat"]) if r["lat"] is not None else None, float(r["lon"]) if r["lon"] is not None else None) for r in rows]
     cache_map = await load_address_cache_map(db.pool, coords)
+    station_rules = await load_active_charging_station_rules(db.pool)
 
     items: List[Dict[str, Any]] = []
     for r in rows:
         lat = float(r["lat"]) if r["lat"] is not None else None
         lon = float(r["lon"]) if r["lon"] is not None else None
         addr, need_geo = _addr_lookup(cache_map, lat, lon, r["address"])
+        saved_rule_id = int(r["station_rule_id"]) if r["station_rule_id"] is not None else None
+        matched_rule_id = saved_rule_id
+        if matched_rule_id is None:
+            if m := match_charging_station_rule(lat, lon, station_rules):
+                matched_rule_id = int(m["id"])
 
         s_range = r["start_rated_range_km"] if r["start_rated_range_km"] is not None else r["start_ideal_range_km"]
         e_range = r["end_rated_range_km"] if r["end_rated_range_km"] is not None else r["end_ideal_range_km"]
@@ -216,7 +233,8 @@ async def _fetch_charge_items(
                 "cost": round(float(r["cost"]), 2) if r["cost"] is not None else None,
                 "parking_fee": round(float(r["parking_fee"] or 0.0), 2),
                 "is_manual_cost": bool(r["is_manual_cost"]),
-                "station_rule_id": int(r["station_rule_id"]) if r["station_rule_id"] is not None else None,
+                "station_rule_id": saved_rule_id,
+                "matched_station_rule_id": matched_rule_id,
                 "address": addr,
                 "lat": lat,
                 "lon": lon,
@@ -232,6 +250,7 @@ async def _fetch_parking_items(
     end_dt: Optional[datetime],
     eff: float,
     fences: Optional[List[Dict[str, Any]]] = None,
+    saved_places: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     now = datetime.now(timezone.utc)
     activities = await load_activity_windows(db.pool, car_id, start_dt, end_dt)
@@ -259,10 +278,12 @@ async def _fetch_parking_items(
     cache_map = await load_address_cache_map(db.pool, [(w.latitude, w.longitude) for w in windows])
     if fences is None:
         fences = await load_parking_geofences(db.pool)
+    if saved_places is None:
+        saved_places = await load_saved_places(db.pool)
 
     items: List[Dict[str, Any]] = []
     for w in windows:
-        addr, need_geo, matched_fence = _addr_lookup_with_geofence(cache_map, fences, w.latitude, w.longitude, w.address)
+        addr, need_geo, matched_fence = _addr_lookup_with_geofence(cache_map, fences, saved_places, w.latitude, w.longitude, w.address)
         range_loss = None
         energy_loss = None
         soc_delta = None
@@ -308,80 +329,12 @@ async def _fetch_parking_items(
     return items
 
 
-async def _find_suggested_station(car_id: int) -> Optional[Dict[str, Any]]:
-    """Detect most frequently visited unconfigured charging station (visits >= 2 within 200m)."""
-    rows = await db.pool.fetch(
-        """
-        SELECT
-            c.id, c.start_date, c.charge_energy_used, c.charge_energy_added,
-            p.latitude AS lat, p.longitude AS lon,
-            a.display_name AS address
-        FROM charging_processes c
-        LEFT JOIN positions p ON p.id = c.position_id
-        LEFT JOIN addresses a ON a.id = c.address_id
-        WHERE c.car_id = $1 AND c.end_date IS NOT NULL
-          AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL
-        ORDER BY c.start_date DESC
-        """,
-        car_id,
-    )
-    if len(rows) < 2:
-        return None
-
-    existing_rules = await db.pool.fetch(
-        "SELECT latitude, longitude, radius_m FROM app_charging_station_rules"
-    )
-
-    clusters: List[Dict[str, Any]] = []
-    for r in rows:
-        lat, lon = float(r["lat"]), float(r["lon"])
-        # Skip if already configured or dismissed by any rule
-        covered = any(
-            haversine_meters(lat, lon, float(rule["latitude"]), float(rule["longitude"])) <= max(200.0, float(rule["radius_m"]))
-            for rule in existing_rules
-        )
-        if covered:
-            continue
-        placed = False
-        for cl in clusters:
-            if haversine_meters(lat, lon, cl["lat"], cl["lon"]) <= 200.0:
-                cl["count"] += 1
-                placed = True
-                break
-        if not placed:
-            energy = float(r["charge_energy_used"] or r["charge_energy_added"] or 0.0)
-            clusters.append(
-                {
-                    "lat": lat,
-                    "lon": lon,
-                    "count": 1,
-                    "address": r["address"],
-                    "sample_charge_id": int(r["id"]),
-                    "sample_energy_kwh": round(energy, 1),
-                }
-            )
-
-    eligible = [cl for cl in clusters if cl["count"] >= 2]
-    if not eligible:
-        return None
-    best = max(eligible, key=lambda c: c["count"])
-    cache_map = await load_address_cache_map(db.pool, [(best["lat"], best["lon"])])
-    short_name, _ = _addr_lookup(cache_map, best["lat"], best["lon"], best["address"])
-    return {
-        "name": short_name,
-        "latitude": best["lat"],
-        "longitude": best["lon"],
-        "visit_count": best["count"],
-        "sample_charge_id": best["sample_charge_id"],
-        "sample_energy_kwh": best["sample_energy_kwh"],
-    }
-
-
 @router.get("/records/recent")
 async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[str, Any]:
     cid = await resolve_car_id(db.pool, car_id)
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
+    saved_places = await load_saved_places(db.pool)
     row = await db.pool.fetchrow(
         """
         SELECT
@@ -425,8 +378,8 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         elat = float(row["end_lat"]) if row["end_lat"] is not None else None
         elon = float(row["end_lon"]) if row["end_lon"] is not None else None
         cache_map = await load_address_cache_map(db.pool, [(slat, slon), (elat, elon)])
-        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, slat, slon, row["start_address"])
-        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, elat, elon, row["end_address"])
+        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, row["start_address"])
+        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, row["end_address"])
 
         dist = float(row["distance"] or 0.0)
         s_range = row["start_rated_range_km"] if row["start_rated_range_km"] is not None else row["start_ideal_range_km"]
@@ -507,11 +460,10 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
             "power_points": power_points,
         }
 
-    suggested_station = await _find_suggested_station(cid)
     return {
         "drive": drive_payload,
         "charge": charge_payload,
-        "suggested_station": suggested_station,
+        "suggested_station": None,
     }
 
 
@@ -529,18 +481,19 @@ async def get_timeline(
     cid = await resolve_car_id(db.pool, car_id)
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
+    saved_places = await load_saved_places(db.pool)
     s_dt, e_dt = parse_period_bounds(period, start_date, end_date)
 
     items: List[Dict[str, Any]] = []
     if category is not None:
-        items.extend(await _fetch_drive_items(cid, s_dt, e_dt, category, eff, fences))
+        items.extend(await _fetch_drive_items(cid, s_dt, e_dt, category, eff, fences, saved_places))
     else:
         if type in ("all", "drive"):
-            items.extend(await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences))
+            items.extend(await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places))
         if type in ("all", "charge"):
             items.extend(await _fetch_charge_items(cid, s_dt, e_dt))
         if type in ("all", "parking"):
-            items.extend(await _fetch_parking_items(cid, s_dt, e_dt, eff, fences))
+            items.extend(await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places))
 
     items.sort(key=lambda x: x["start_date"], reverse=True)
     total = len(items)
@@ -570,9 +523,11 @@ async def get_day_records(
     e_dt = (day_local + timedelta(days=1) - timedelta(seconds=1)).astimezone(timezone.utc)
     cid = await resolve_car_id(db.pool, car_id)
     eff, _ = await get_car_efficiency(db.pool, cid)
+    fences = await load_parking_geofences(db.pool)
+    saved_places = await load_saved_places(db.pool)
 
-    drives = await _fetch_drive_items(cid, s_dt, e_dt, None, eff)
-    parkings = await _fetch_parking_items(cid, s_dt, e_dt, eff)
+    drives = await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places)
+    parkings = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places)
     items = sorted(drives + parkings, key=lambda x: x["start_date"], reverse=True)
     total_dist = round(sum(float(d["distance_km"]) for d in drives), 1)
     return {"date": date, "total_distance_km": total_dist, "items": items}
@@ -586,8 +541,10 @@ async def get_recent_parkings_for_fees(
 ) -> Dict[str, Any]:
     cid = await resolve_car_id(db.pool, car_id)
     eff, _ = await get_car_efficiency(db.pool, cid)
+    fences = await load_parking_geofences(db.pool)
+    saved_places = await load_saved_places(db.pool)
     s_dt, e_dt = parse_period_bounds(period, None, None)
-    items = await _fetch_parking_items(cid, s_dt, e_dt, eff)
+    items = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places)
     completed = [p for p in items if not p["is_ongoing"]]
     completed.sort(key=lambda x: x["start_date"], reverse=True)
     return {"items": completed[:limit]}

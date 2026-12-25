@@ -204,16 +204,39 @@ struct ChargingStationRule: Codable, Identifiable, Equatable, Hashable {
     }
 }
 
-struct DismissStationPayload: Codable {
-    let name: String
-    let latitude: Double
+struct SavedPlacePayload: Codable, Equatable {
+    let name: String?
+    let address: String
+    let latitude: Double // WGS-84
     let longitude: Double
     let radiusM: Int
 
     enum CodingKeys: String, CodingKey {
         case name
+        case address
         case latitude
         case longitude
         case radiusM = "radius_m"
+    }
+}
+
+struct SavedPlaceItem: Codable, Identifiable, Equatable, Hashable {
+    var id: String { placeKey }
+    let placeKey: String // "home" | "work"
+    let name: String
+    let address: String
+    let latitude: Double // WGS-84
+    let longitude: Double
+    let radiusM: Int
+    let updatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case placeKey = "place_key"
+        case name
+        case address
+        case latitude
+        case longitude
+        case radiusM = "radius_m"
+        case updatedAt = "updated_at"
     }
 }

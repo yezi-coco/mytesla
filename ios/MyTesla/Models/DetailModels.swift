@@ -258,6 +258,7 @@ struct ChargeDetail: Codable {
     let chargeId: Int
     let startDate: String
     let endDate: String?
+    let isOngoing: Bool?
     let durationMin: Double
     let chargeType: String
     let address: String
@@ -294,6 +295,7 @@ struct ChargeDetail: Codable {
         case chargeId = "charge_id"
         case startDate = "start_date"
         case endDate = "end_date"
+        case isOngoing = "is_ongoing"
         case durationMin = "duration_min"
         case chargeType = "charge_type"
         case address

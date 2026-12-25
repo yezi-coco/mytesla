@@ -6,7 +6,7 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 _A = 6378245.0
 _EE = 0.00669342162296594323
@@ -79,6 +79,44 @@ def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
 def geo_cache_key(lat: float, lon: float) -> str:
     """Round WGS-84 coordinate to 4 decimal places (~11m grid) for address caching."""
     return f"{lat:.4f},{lon:.4f}"
+
+
+def match_saved_place(
+    lat: Optional[float],
+    lon: Optional[float],
+    places: Sequence[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Return nearest saved place ('home' or 'work') containing (lat, lon) in WGS-84."""
+    if lat is None or lon is None or not places:
+        return None
+    best: Optional[Dict[str, Any]] = None
+    best_dist = float("inf")
+    for place in places:
+        dist = haversine_meters(lat, lon, float(place["latitude"]), float(place["longitude"]))
+        if dist <= float(place["radius_m"]) and dist < best_dist:
+            best_dist = dist
+            best = place
+    return best
+
+
+def is_home_work_commute(
+    start_lat: Optional[float],
+    start_lon: Optional[float],
+    end_lat: Optional[float],
+    end_lon: Optional[float],
+    places: Sequence[Dict[str, Any]],
+) -> bool:
+    """Return True iff both 'home' and 'work' exist and the drive connects home <-> work."""
+    if None in (start_lat, start_lon, end_lat, end_lon):
+        return False
+    keys = {p.get("place_key") for p in places}
+    if not {"home", "work"}.issubset(keys):
+        return False
+    s_place = match_saved_place(start_lat, start_lon, places)
+    e_place = match_saved_place(end_lat, end_lon, places)
+    if s_place is None or e_place is None:
+        return False
+    return {s_place.get("place_key"), e_place.get("place_key")} == {"home", "work"}
 
 
 def point_in_ring(lon: float, lat: float, ring: Sequence[Sequence[float]]) -> bool:

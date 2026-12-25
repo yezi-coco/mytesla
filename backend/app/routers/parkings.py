@@ -21,7 +21,9 @@ from app.services.pricing import resolve_parking_fee_state
 from app.services.repository import (
     load_activity_windows,
     load_parking_geofences,
+    load_saved_places,
     match_parking_geofence,
+    match_saved_place,
     to_utc_aware,
     to_utc_naive,
 )
@@ -128,7 +130,11 @@ async def get_parking_detail(parking_key: str) -> Dict[str, Any]:
 
     resolver = AddressResolver(db.pool)
     short_addr, full_addr, need_geo = await resolver.resolve(target.latitude, target.longitude, target.address)
-    if fence_name:
+    saved_places = await load_saved_places(db.pool)
+    if matched_place := match_saved_place(target.latitude, target.longitude, saved_places):
+        short_addr = str(matched_place["name"])
+        need_geo = False
+    elif fence_name:
         short_addr = fence_name
         need_geo = False
 
