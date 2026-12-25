@@ -7,6 +7,8 @@ from app.services.geo import (
     CityIndex,
     gcj02_to_wgs84,
     haversine_meters,
+    is_home_work_commute,
+    match_saved_place,
     wgs84_to_gcj02,
 )
 
@@ -41,6 +43,43 @@ class TestGeo(unittest.TestCase):
         self.assertEqual(idx.match_city(31.2304, 121.4737), "上海市")
         self.assertEqual(idx.match_city(39.9042, 116.4074), "北京市")
         self.assertIsNone(idx.match_city(25.0, 130.0))  # Open ocean
+
+    def test_saved_place_matching(self) -> None:
+        places = [
+            {"place_key": "home", "name": "家", "latitude": 31.2156, "longitude": 121.5533, "radius_m": 300},
+            {"place_key": "work", "name": "公司", "latitude": 31.2397, "longitude": 121.4998, "radius_m": 300},
+        ]
+        # Inside home radius
+        matched = match_saved_place(31.2160, 121.5535, places)
+        self.assertIsNotNone(matched)
+        self.assertEqual(matched["place_key"], "home")
+        # Outside all radii
+        self.assertIsNone(match_saved_place(31.2304, 121.4737, places))
+        # None coords
+        self.assertIsNone(match_saved_place(None, 121.5533, places))
+        # Overlapping places pick the nearest
+        overlapping = [
+            {"place_key": "home", "name": "家", "latitude": 31.2156, "longitude": 121.5533, "radius_m": 500},
+            {"place_key": "work", "name": "公司", "latitude": 31.2170, "longitude": 121.5533, "radius_m": 500},
+        ]
+        nearest = match_saved_place(31.2169, 121.5533, overlapping)
+        self.assertEqual(nearest["place_key"], "work")
+
+    def test_is_home_work_commute(self) -> None:
+        places = [
+            {"place_key": "home", "name": "家", "latitude": 31.2156, "longitude": 121.5533, "radius_m": 300},
+            {"place_key": "work", "name": "公司", "latitude": 31.2397, "longitude": 121.4998, "radius_m": 300},
+        ]
+        # home -> work
+        self.assertTrue(is_home_work_commute(31.2156, 121.5533, 31.2397, 121.4998, places))
+        # work -> home
+        self.assertTrue(is_home_work_commute(31.2397, 121.4998, 31.2156, 121.5533, places))
+        # home -> home
+        self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2158, 121.5534, places))
+        # home -> other
+        self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2304, 121.4737, places))
+        # missing work
+        self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2397, 121.4998, [places[0]]))
 
 
 if __name__ == "__main__":

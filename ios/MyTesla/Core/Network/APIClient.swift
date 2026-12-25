@@ -392,12 +392,25 @@ final class APIClient: @unchecked Sendable {
         let _: GenericOkResponse = try await request(path: "/charging-stations/\(id)", method: "DELETE")
     }
 
-    func dismissSuggestedStation(_ payload: DismissStationPayload) async throws {
+    // MARK: - Saved Places (Home / Work)
+    func fetchSavedPlaces() async throws -> [SavedPlaceItem] {
+        if isDemoMode { return await MainActor.run { MockDataProvider.shared.savedPlaces } }
+        return try await request(path: "/settings/saved-places")
+    }
+
+    func upsertSavedPlace(placeKey: String, payload: SavedPlacePayload) async throws -> SavedPlaceItem {
         if isDemoMode {
-            await MainActor.run { MockDataProvider.shared.dismissedSuggestedStation = true }
+            return await MainActor.run { MockDataProvider.shared.upsertSavedPlace(placeKey: placeKey, payload: payload) }
+        }
+        return try await request(path: "/settings/saved-places/\(placeKey)", method: "PUT", body: payload)
+    }
+
+    func deleteSavedPlace(placeKey: String) async throws {
+        if isDemoMode {
+            await MainActor.run { MockDataProvider.shared.deleteSavedPlace(placeKey: placeKey) }
             return
         }
-        let _: GenericOkResponse = try await request(path: "/charging-stations/dismiss", method: "POST", body: payload)
+        let _: GenericOkResponse = try await request(path: "/settings/saved-places/\(placeKey)", method: "DELETE")
     }
 }
 

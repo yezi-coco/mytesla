@@ -9,9 +9,16 @@ enum SettingsRoute: Hashable {
     case fonts
 }
 
+private struct SavedPlaceEditTarget: Identifiable {
+    let key: String // "home" | "work"
+    var id: String { key }
+}
+
 struct SettingsHomeView: View {
     @Environment(AppState.self) private var appState
     @State private var path = NavigationPath()
+    @State private var savedPlaces: [SavedPlaceItem] = []
+    @State private var editingPlace: SavedPlaceEditTarget? = nil
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -119,7 +126,34 @@ struct SettingsHomeView: View {
                             .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
                         }
 
-                        // Group 2: 数据与记录 (ONLY 我的足迹 / 围栏计费 / 行程分类; NO ADAS/成就/年度回顾/电池健康/地点洞察/哨兵!)
+                        // Group 2: 常用地点 (direct 家 & 公司 rows, no secondary list page)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("常用地点")
+                                .appFont(size: 13, weight: .medium)
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .padding(.horizontal, 12)
+
+                            VStack(spacing: 0) {
+                                savedPlaceRow(
+                                    key: "home",
+                                    icon: "house.fill",
+                                    color: AppTheme.green,
+                                    title: "家"
+                                )
+                                Divider().padding(.leading, 58)
+                                savedPlaceRow(
+                                    key: "work",
+                                    icon: "building.2.fill",
+                                    color: AppTheme.blue,
+                                    title: "公司"
+                                )
+                            }
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
+                        }
+
+                        // Group 3: 数据与记录 (ONLY 我的足迹 / 围栏计费 / 充电站 / 行程分类)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("数据与记录")
                                 .appFont(size: 13, weight: .medium)
@@ -212,6 +246,66 @@ struct SettingsHomeView: View {
         .onChange(of: path.count) { _, count in
             if count == 0 { appState.setLegacyTabBarHidden(false) }
         }
+        .sheet(item: $editingPlace) { target in
+            NavigationStack {
+                SavedPlaceEditView(
+                    placeKey: target.key,
+                    existing: savedPlace(for: target.key)
+                ) {
+                    Task { await loadSavedPlaces() }
+                }
+            }
+        }
+        .task(id: appState.sessionVersion) {
+            await loadSavedPlaces()
+        }
+        .onChange(of: appState.recordsRevision) { _, _ in
+            Task { await loadSavedPlaces() }
+        }
+    }
+
+    private func savedPlace(for key: String) -> SavedPlaceItem? {
+        savedPlaces.first(where: { $0.placeKey == key })
+    }
+
+    private func loadSavedPlaces() async {
+        guard appState.isConfigured else { return }
+        if let list = try? await appState.apiClient.fetchSavedPlaces() {
+            savedPlaces = list
+        }
+    }
+
+    private func savedPlaceRow(key: String, icon: String, color: Color, title: String) -> some View {
+        let existing = savedPlace(for: key)
+        let detailText: String = {
+            guard let existing else { return "未设置" }
+            let trimmed = existing.address.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "已设置" : trimmed
+        }()
+        return Button {
+            editingPlace = SavedPlaceEditTarget(key: key)
+        } label: {
+            HStack(spacing: 12) {
+                iconTile(systemName: icon, color: color)
+                Text(title)
+                    .appFont(size: 16, weight: .medium)
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer(minLength: 8)
+                Text(detailText)
+                    .appFont(size: 13.5)
+                    .foregroundStyle(existing == nil ? AppTheme.textTertiary : AppTheme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TactileRowButtonStyle())
     }
 
     private func iconTile(systemName: String, color: Color) -> some View {

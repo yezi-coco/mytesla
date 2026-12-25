@@ -14,7 +14,24 @@ logger = logging.getLogger(__name__)
 APP_TABLES_DDL = """
 CREATE TABLE IF NOT EXISTS app_drive_tags (
     drive_id INTEGER PRIMARY KEY,
-    category VARCHAR(16) NOT NULL CHECK (category IN ('commute', 'personal', 'travel')),
+    category VARCHAR(16) NULL CHECK (category IS NULL OR category IN ('commute', 'personal', 'travel')),
+    is_manual BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS app_saved_places (
+    place_key VARCHAR(16) PRIMARY KEY CHECK (place_key IN ('home', 'work')),
+    name VARCHAR(32) NOT NULL,
+    address VARCHAR(256) NOT NULL DEFAULT '',
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    radius_m INTEGER NOT NULL DEFAULT 300 CHECK (radius_m BETWEEN 50 AND 1000),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS app_meta (
+    key VARCHAR(64) PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -105,9 +122,39 @@ END $$;
 
 UPDATE app_drive_tags SET category = 'commute' WHERE category = 'business';
 
+ALTER TABLE app_drive_tags ALTER COLUMN category DROP NOT NULL;
+
 ALTER TABLE app_drive_tags
     ADD CONSTRAINT app_drive_tags_category_check
-    CHECK (category IN ('commute', 'personal', 'travel'));
+    CHECK (category IS NULL OR category IN ('commute', 'personal', 'travel'));
+
+ALTER TABLE app_drive_tags
+    ADD COLUMN IF NOT EXISTS is_manual BOOLEAN NOT NULL DEFAULT TRUE;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM app_meta WHERE key = 'saved_places_seeded_v1') THEN
+        INSERT INTO app_saved_places (place_key, name, address, latitude, longitude, radius_m, updated_at)
+        SELECT 'home', '家', COALESCE(name, '家'), latitude, longitude, radius_m, NOW()
+        FROM app_parking_geofences
+        WHERE name = '家'
+        ORDER BY id ASC
+        LIMIT 1
+        ON CONFLICT (place_key) DO NOTHING;
+
+        INSERT INTO app_saved_places (place_key, name, address, latitude, longitude, radius_m, updated_at)
+        SELECT 'work', '公司', COALESCE(name, '公司'), latitude, longitude, radius_m, NOW()
+        FROM app_parking_geofences
+        WHERE name = '公司'
+        ORDER BY id ASC
+        LIMIT 1
+        ON CONFLICT (place_key) DO NOTHING;
+
+        INSERT INTO app_meta (key, value, updated_at)
+        VALUES ('saved_places_seeded_v1', 'done', NOW())
+        ON CONFLICT (key) DO NOTHING;
+    END IF;
+END $$;
 """
 
 

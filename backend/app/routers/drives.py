@@ -14,7 +14,9 @@ from app.services.repository import (
     get_car_efficiency,
     get_global_avg_price,
     load_parking_geofences,
+    load_saved_places,
     match_parking_geofence,
+    match_saved_place,
     to_utc_aware,
 )
 
@@ -25,9 +27,16 @@ router = APIRouter(tags=["drives"], dependencies=[Depends(verify_bearer_token)])
 async def batch_tag_drives(payload: BatchTagRequest) -> GenericOkResponse:
     async with db.pool.acquire() as conn:
         if payload.category is None:
-            await conn.execute(
-                "DELETE FROM app_drive_tags WHERE drive_id = ANY($1::int[])",
-                payload.drive_ids,
+            await conn.executemany(
+                """
+                INSERT INTO app_drive_tags (drive_id, category, is_manual, updated_at)
+                VALUES ($1, NULL, TRUE, NOW())
+                ON CONFLICT (drive_id) DO UPDATE SET
+                    category = NULL,
+                    is_manual = TRUE,
+                    updated_at = NOW()
+                """,
+                [(did,) for did in payload.drive_ids],
             )
             return GenericOkResponse(
                 message="tags cleared",
@@ -35,10 +44,11 @@ async def batch_tag_drives(payload: BatchTagRequest) -> GenericOkResponse:
             )
         await conn.executemany(
             """
-            INSERT INTO app_drive_tags (drive_id, category, updated_at)
-            VALUES ($1, $2, NOW())
+            INSERT INTO app_drive_tags (drive_id, category, is_manual, updated_at)
+            VALUES ($1, $2, TRUE, NOW())
             ON CONFLICT (drive_id) DO UPDATE SET
                 category = EXCLUDED.category,
+                is_manual = TRUE,
                 updated_at = NOW()
             """,
             [(did, payload.category) for did in payload.drive_ids],
@@ -141,11 +151,18 @@ async def get_drive_detail(
     elon = float(row["end_lon"]) if row["end_lon"] is not None else None
     s_addr, s_full, s_need = await resolver.resolve(slat, slon, row["start_address"])
     e_addr, e_full, e_need = await resolver.resolve(elat, elon, row["end_address"])
+    saved_places = await load_saved_places(db.pool)
     fences = await load_parking_geofences(db.pool)
-    if s_fence := match_parking_geofence(slat, slon, fences):
+    if s_place := match_saved_place(slat, slon, saved_places):
+        s_addr = str(s_place["name"])
+        s_need = False
+    elif s_fence := match_parking_geofence(slat, slon, fences):
         s_addr = str(s_fence["name"])
         s_need = False
-    if e_fence := match_parking_geofence(elat, elon, fences):
+    if e_place := match_saved_place(elat, elon, saved_places):
+        e_addr = str(e_place["name"])
+        e_need = False
+    elif e_fence := match_parking_geofence(elat, elon, fences):
         e_addr = str(e_fence["name"])
         e_need = False
 

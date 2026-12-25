@@ -44,34 +44,13 @@ struct RecentChargeSummary: Codable, Equatable {
     }
 }
 
-struct SuggestedChargingStation: Codable, Equatable, Identifiable {
-    var id: String { "\(name)_\(String(format: "%.4f_%.4f", latitude, longitude))" }
-    let name: String
-    let latitude: Double
-    let longitude: Double
-    let visitCount: Int
-    let sampleChargeId: Int?
-    let sampleEnergyKwh: Double?
-
-    enum CodingKeys: String, CodingKey {
-        case name
-        case latitude
-        case longitude
-        case visitCount = "visit_count"
-        case sampleChargeId = "sample_charge_id"
-        case sampleEnergyKwh = "sample_energy_kwh"
-    }
-}
-
 struct RecentDriveResponse: Codable {
     let drive: RecentDriveSummary?
     let charge: RecentChargeSummary?
-    let suggestedStation: SuggestedChargingStation?
 
     enum CodingKeys: String, CodingKey {
         case drive
         case charge
-        case suggestedStation = "suggested_station"
     }
 }
 
@@ -184,6 +163,7 @@ struct TimelineItem: Codable, Identifiable, Equatable {
     var parkingFee: Double?
     var isManualCost: Bool?
     var stationRuleId: Int?
+    var matchedStationRuleId: Int?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -224,6 +204,7 @@ struct TimelineItem: Codable, Identifiable, Equatable {
         case parkingFee = "parking_fee"
         case isManualCost = "is_manual_cost"
         case stationRuleId = "station_rule_id"
+        case matchedStationRuleId = "matched_station_rule_id"
     }
 
     init(
@@ -264,7 +245,8 @@ struct TimelineItem: Codable, Identifiable, Equatable {
         cost: Double?,
         parkingFee: Double? = nil,
         isManualCost: Bool? = nil,
-        stationRuleId: Int? = nil
+        stationRuleId: Int? = nil,
+        matchedStationRuleId: Int? = nil
     ) {
         self.type = type
         self.rawId = id
@@ -304,6 +286,7 @@ struct TimelineItem: Codable, Identifiable, Equatable {
         self.parkingFee = parkingFee
         self.isManualCost = isManualCost
         self.stationRuleId = stationRuleId
+        self.matchedStationRuleId = matchedStationRuleId
     }
 }
 

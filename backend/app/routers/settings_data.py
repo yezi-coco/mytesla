@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
@@ -14,14 +14,17 @@ from app.schemas import (
     CategorySummaryItem,
     ChargingStationRuleItem,
     ChargingStationRulePayload,
-    DismissStationPayload,
     GenericOkResponse,
     GeofenceItem,
     GeofencePayload,
+    SavedPlaceItem,
+    SavedPlacePayload,
     TariffSlotSchema,
 )
 from app.services.analytics import downsample_indices
 from app.services.repository import (
+    auto_classify_commute_drives,
+    load_saved_places,
     local_tz,
     recalculate_station_rule_charges,
     resolve_car_id,
@@ -102,7 +105,7 @@ async def get_footprint(
 @router.get("/categories/summary", response_model=List[CategorySummaryItem])
 async def get_categories_summary() -> List[CategorySummaryItem]:
     rows = await db.pool.fetch(
-        "SELECT category, COUNT(*) AS cnt FROM app_drive_tags GROUP BY category"
+        "SELECT category, COUNT(*) AS cnt FROM app_drive_tags WHERE category IS NOT NULL GROUP BY category"
     )
     counts = {r["category"]: int(r["cnt"]) for r in rows}
     return [
@@ -306,16 +309,65 @@ async def delete_charging_station(rule_id: int) -> GenericOkResponse:
     return GenericOkResponse(message="charging station deleted", data={"id": rule_id})
 
 
-@router.post("/charging-stations/dismiss", response_model=GenericOkResponse)
-async def dismiss_charging_station(payload: DismissStationPayload) -> GenericOkResponse:
-    await db.pool.execute(
+@router.get("/settings/saved-places", response_model=List[SavedPlaceItem])
+async def list_saved_places() -> List[SavedPlaceItem]:
+    rows = await load_saved_places(db.pool)
+    return [
+        SavedPlaceItem(
+            place_key=r["place_key"],
+            name=r["name"],
+            address=r["address"] or "",
+            latitude=float(r["latitude"]),
+            longitude=float(r["longitude"]),
+            radius_m=int(r["radius_m"]),
+            updated_at=r["updated_at"],
+        )
+        for r in rows
+    ]
+
+
+@router.put("/settings/saved-places/{place_key}", response_model=SavedPlaceItem)
+async def upsert_saved_place(
+    place_key: Literal["home", "work"],
+    payload: SavedPlacePayload,
+) -> SavedPlaceItem:
+    default_name = "家" if place_key == "home" else "公司"
+    name = (payload.name or "").strip() or default_name
+    address = (payload.address or "").strip()
+    r = await db.pool.fetchrow(
         """
-        INSERT INTO app_charging_station_rules (name, latitude, longitude, radius_m, slots_json, is_dismissed)
-        VALUES ($1, $2, $3, $4, '[]'::jsonb, TRUE)
+        INSERT INTO app_saved_places (place_key, name, address, latitude, longitude, radius_m, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, NOW())
+        ON CONFLICT (place_key) DO UPDATE SET
+            name = EXCLUDED.name,
+            address = EXCLUDED.address,
+            latitude = EXCLUDED.latitude,
+            longitude = EXCLUDED.longitude,
+            radius_m = EXCLUDED.radius_m,
+            updated_at = NOW()
+        RETURNING place_key, name, address, latitude, longitude, radius_m, updated_at
         """,
-        payload.name,
+        place_key,
+        name,
+        address,
         payload.latitude,
         payload.longitude,
         payload.radius_m,
     )
-    return GenericOkResponse(message="station dismissed")
+    await auto_classify_commute_drives(db.pool, since_utc=None)
+    return SavedPlaceItem(
+        place_key=r["place_key"],
+        name=r["name"],
+        address=r["address"] or "",
+        latitude=float(r["latitude"]),
+        longitude=float(r["longitude"]),
+        radius_m=int(r["radius_m"]),
+        updated_at=r["updated_at"],
+    )
+
+
+@router.delete("/settings/saved-places/{place_key}", response_model=GenericOkResponse)
+async def delete_saved_place(place_key: Literal["home", "work"]) -> GenericOkResponse:
+    await db.pool.execute("DELETE FROM app_saved_places WHERE place_key = $1", place_key)
+    await auto_classify_commute_drives(db.pool, since_utc=None)
+    return GenericOkResponse(message="saved place cleared", data={"place_key": place_key})

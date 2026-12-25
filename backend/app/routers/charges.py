@@ -17,9 +17,12 @@ from app.services.analytics import (
     compute_charge_heater_segments,
     downsample_indices,
 )
-from app.services.geo import haversine_meters
 from app.services.geocoder import AddressResolver
-from app.services.repository import to_utc_aware
+from app.services.repository import (
+    load_active_charging_station_rules,
+    match_charging_station_rule,
+    to_utc_aware,
+)
 
 router = APIRouter(tags=["charges"], dependencies=[Depends(verify_bearer_token)])
 
@@ -184,26 +187,18 @@ async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
     lon = float(row["lon"]) if row["lon"] is not None else None
     addr, full_addr, need_geo = await resolver.resolve(lat, lon, row["address"])
 
-    # Match active charging station rule (saved link or radius lookup)
+    # Match active charging station rule (saved link or nearest radius lookup)
     matched_station_rule_id: Optional[int] = int(row["station_rule_id"]) if row["station_rule_id"] is not None else None
     if matched_station_rule_id is None and lat is not None and lon is not None:
-        rule_rows = await db.pool.fetch(
-            """
-            SELECT id, latitude, longitude, radius_m
-            FROM app_charging_station_rules
-            WHERE is_dismissed = FALSE
-            ORDER BY id ASC
-            """
-        )
-        for rr in rule_rows:
-            if haversine_meters(lat, lon, float(rr["latitude"]), float(rr["longitude"])) <= float(rr["radius_m"]):
-                matched_station_rule_id = int(rr["id"])
-                break
+        station_rules = await load_active_charging_station_rules(db.pool)
+        if m := match_charging_station_rule(lat, lon, station_rules):
+            matched_station_rule_id = int(m["id"])
 
     return {
         "charge_id": int(row["id"]),
         "start_date": to_utc_aware(row["start_date"]).isoformat(),  # type: ignore[union-attr]
         "end_date": to_utc_aware(row["end_date"]).isoformat() if row["end_date"] else None,  # type: ignore[union-attr]
+        "is_ongoing": row["end_date"] is None,
         "duration_min": round(float(row["duration_min"] or 0.0), 1),
         "charge_type": "超充 DC" if is_dc else "家充 AC",
         "address": addr,

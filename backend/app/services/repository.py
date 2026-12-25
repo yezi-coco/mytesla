@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     import asyncpg
 
 from app.config import settings
-from app.services.geo import geo_cache_key, haversine_meters
+from app.services.geo import geo_cache_key, haversine_meters, is_home_work_commute, match_saved_place
 from app.services.parking import ActivityWindow, to_utc_aware, to_utc_naive
 from app.services.pricing import TariffSlot, calculate_tou_charging_cost, compute_weighted_avg_price
 
@@ -170,6 +170,114 @@ async def load_activity_windows(
 async def load_parking_geofences(pool: asyncpg.Pool) -> List[Dict[str, Any]]:
     rows = await pool.fetch("SELECT * FROM app_parking_geofences ORDER BY id ASC")
     return [dict(r) for r in rows]
+
+
+async def load_saved_places(pool: asyncpg.Pool) -> List[Dict[str, Any]]:
+    rows = await pool.fetch(
+        "SELECT place_key, name, address, latitude, longitude, radius_m, updated_at "
+        "FROM app_saved_places ORDER BY place_key ASC"
+    )
+    return [dict(r) for r in rows]
+
+
+async def load_active_charging_station_rules(pool: asyncpg.Pool) -> List[Dict[str, Any]]:
+    rows = await pool.fetch(
+        "SELECT id, name, latitude, longitude, radius_m "
+        "FROM app_charging_station_rules WHERE is_dismissed = FALSE ORDER BY id ASC"
+    )
+    return [dict(r) for r in rows]
+
+
+def match_charging_station_rule(
+    lat: Optional[float],
+    lon: Optional[float],
+    rules: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Return nearest active charging station rule containing (lat, lon) in WGS-84."""
+    if lat is None or lon is None or not rules:
+        return None
+    best = None
+    best_dist = float("inf")
+    for rule in rules:
+        dist = haversine_meters(lat, lon, float(rule["latitude"]), float(rule["longitude"]))
+        if dist <= float(rule["radius_m"]) and dist < best_dist:
+            best_dist = dist
+            best = rule
+    return best
+
+
+async def auto_classify_commute_drives(
+    pool: asyncpg.Pool,
+    since_utc: Optional[datetime] = None,
+) -> int:
+    """Auto-classify home <-> work drives as 'commute' without overwriting manual tags."""
+    places = await load_saved_places(pool)
+    keys = {p.get("place_key") for p in places}
+    if not {"home", "work"}.issubset(keys):
+        if since_utc is None:
+            await pool.execute(
+                "DELETE FROM app_drive_tags WHERE category = 'commute' AND is_manual = FALSE"
+            )
+        return 0
+
+    params: List[Any] = []
+    where = ["d.end_date IS NOT NULL"]
+    if since_utc is not None:
+        params.append(to_utc_naive(since_utc))
+        where.append(f"d.start_date >= ${len(params)}")
+
+    rows = await pool.fetch(
+        f"""
+        SELECT
+            d.id,
+            sp.latitude AS start_lat, sp.longitude AS start_lon,
+            ep.latitude AS end_lat, ep.longitude AS end_lon,
+            t.drive_id AS tag_drive_id,
+            t.category AS tag_category,
+            t.is_manual AS tag_is_manual
+        FROM drives d
+        LEFT JOIN positions sp ON sp.id = d.start_position_id
+        LEFT JOIN positions ep ON ep.id = d.end_position_id
+        LEFT JOIN app_drive_tags t ON t.drive_id = d.id
+        WHERE {' AND '.join(where)}
+        """,
+        *params,
+    )
+
+    to_tag: List[int] = []
+    to_clear: List[int] = []
+    for r in rows:
+        if r["tag_drive_id"] is not None and bool(r["tag_is_manual"]):
+            continue
+        slat = float(r["start_lat"]) if r["start_lat"] is not None else None
+        slon = float(r["start_lon"]) if r["start_lon"] is not None else None
+        elat = float(r["end_lat"]) if r["end_lat"] is not None else None
+        elon = float(r["end_lon"]) if r["end_lon"] is not None else None
+        commute = is_home_work_commute(slat, slon, elat, elon, places)
+        if commute:
+            if r["tag_drive_id"] is None or r["tag_category"] != "commute":
+                to_tag.append(int(r["id"]))
+        elif since_utc is None and r["tag_drive_id"] is not None and r["tag_category"] == "commute":
+            to_clear.append(int(r["id"]))
+
+    if to_tag:
+        await pool.executemany(
+            """
+            INSERT INTO app_drive_tags (drive_id, category, is_manual, updated_at)
+            VALUES ($1, 'commute', FALSE, NOW())
+            ON CONFLICT (drive_id) DO UPDATE SET
+                category = 'commute',
+                updated_at = NOW()
+            WHERE app_drive_tags.is_manual = FALSE
+            """,
+            [(did,) for did in to_tag],
+        )
+    if to_clear:
+        await pool.execute(
+            "DELETE FROM app_drive_tags WHERE drive_id = ANY($1::int[]) AND is_manual = FALSE",
+            to_clear,
+        )
+    return len(to_tag) + len(to_clear)
 
 
 def match_parking_geofence(

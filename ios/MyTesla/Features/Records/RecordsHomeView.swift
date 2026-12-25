@@ -16,8 +16,7 @@ struct RecordsHomeView: View {
     @State private var editingParking: TimelineItem?
     @State private var editingCharge: TimelineItem?
     @State private var editingChargeParking: TimelineItem?
-    @State private var showStationPromo = false
-    @State private var promoStationForEdit: SuggestedChargingStation? = nil
+    @State private var openSwipeDriveId: Int? = nil
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -26,23 +25,32 @@ struct RecordsHomeView: View {
 
                 ScrollView {
                     VStack(spacing: 14) {
+                        // Visible loading pill below FloatingStickyHeader until refresh finishes
+                        if vm.isRefreshing {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text("正在刷新记录...")
+                                    .appFont(size: 12.5, weight: .medium)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.white.opacity(0.95))
+                            .clipShape(Capsule())
+                            .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+
                         // Active filter pill summary if filtered
                         if vm.hasActiveFilter && !vm.isBatchMode {
                             activeFilterBanner
                         }
 
-                        // Frequent charging station TOU prompt banner (auto-hidden when filtered or in batch mode)
-                        if !vm.hasActiveFilter && !vm.isBatchMode, let station = vm.suggestedStation {
-                            FrequentStationBanner(
-                                station: station,
-                                onTap: { showStationPromo = true },
-                                onDismiss: { Task { await vm.dismissSuggestedStation(api: appState.apiClient) } }
-                            )
-                        }
-
                         // Recent Drive Card (auto-hidden when filter is active or in batch mode)
                         if !vm.hasActiveFilter && !vm.isBatchMode, let recent = vm.recentDrive {
                             RecentDriveCard(drive: recent) {
+                                openSwipeDriveId = nil
                                 path.append(RecordsRoute.drive(recent.driveId))
                             }
                         }
@@ -50,6 +58,7 @@ struct RecordsHomeView: View {
                         // Recent Charge Card directly below Recent Drive Card
                         if !vm.hasActiveFilter && !vm.isBatchMode, let recentCharge = vm.recentCharge {
                             RecentChargeCard(charge: recentCharge) {
+                                openSwipeDriveId = nil
                                 path.append(RecordsRoute.charge(recentCharge.chargeId))
                             }
                         }
@@ -119,13 +128,15 @@ struct RecordsHomeView: View {
                             .animation(.snappy(duration: 0.25), value: vm.hasActiveFilter)
                         }
                     }
+                    .animation(.snappy(duration: 0.22), value: vm.isRefreshing)
                     .padding(.horizontal, AppTheme.pagePadding)
                     .padding(.bottom, vm.isBatchMode ? 110 : AppTheme.scrollBottomInset)
                 }
                 .contentMargins(.top, 54, for: .scrollContent)
                 .contentMargins(.top, 54, for: .scrollIndicators)
                 .refreshable {
-                    await vm.loadAll(api: appState.apiClient)
+                    openSwipeDriveId = nil
+                    await vm.refresh(api: appState.apiClient)
                 }
 
                 // Sticky floating glass header
@@ -213,33 +224,6 @@ struct RecordsHomeView: View {
                 }
             }
         }
-        .sheet(isPresented: $showStationPromo) {
-            if let station = vm.suggestedStation {
-                FrequentStationPromoSheet(
-                    station: station,
-                    onConfigure: {
-                        showStationPromo = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                            promoStationForEdit = station
-                        }
-                    },
-                    onDismiss: {
-                        showStationPromo = false
-                        Task { await vm.dismissSuggestedStation(api: appState.apiClient) }
-                    }
-                )
-            }
-        }
-        .sheet(item: $promoStationForEdit) { station in
-            ChargingStationRuleEditSheet(
-                prefillName: station.name,
-                prefillLatitude: station.latitude,
-                prefillLongitude: station.longitude,
-                sampleEnergyKwh: station.sampleEnergyKwh
-            ) {
-                Task { await vm.loadAll(api: appState.apiClient, allowBackfill: false) }
-            }
-        }
         .task(id: appState.sessionVersion) {
             await vm.loadAll(api: appState.apiClient)
         }
@@ -250,9 +234,12 @@ struct RecordsHomeView: View {
             // Hide TabBar on immersive DriveDetail only; Parking/Charge keep TabBar visible.
             if count == 0 {
                 appState.setLegacyTabBarHidden(false)
+            } else {
+                openSwipeDriveId = nil
             }
         }
         .onChange(of: vm.isBatchMode) { _, active in
+            if active { openSwipeDriveId = nil }
             appState.setLegacyTabBarHidden(active)
         }
     }
@@ -359,15 +346,34 @@ struct RecordsHomeView: View {
         case "drive":
             let did = item.driveId ?? 0
             let isSelected = vm.selectedDriveIds.contains(did)
-            DriveTimelineCard(
-                item: item,
-                isBatchMode: vm.isBatchMode,
-                isSelected: isSelected
+            SwipeableDriveRow(
+                driveId: did,
+                currentCategory: item.category,
+                isDisabled: vm.isBatchMode,
+                openSwipeDriveId: $openSwipeDriveId,
+                onSelectCategory: { category in
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    Task {
+                        let ok = await vm.quickTagDrive(driveId: did, category: category, api: appState.apiClient)
+                        if ok { appState.notifyStatsChanged() }
+                    }
+                }
             ) {
-                if vm.isBatchMode {
-                    vm.toggleSelection(driveId: did)
-                } else {
-                    path.append(RecordsRoute.drive(did))
+                DriveTimelineCard(
+                    item: item,
+                    isBatchMode: vm.isBatchMode,
+                    isSelected: isSelected
+                ) {
+                    if vm.isBatchMode {
+                        vm.toggleSelection(driveId: did)
+                    } else if openSwipeDriveId == did {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                            openSwipeDriveId = nil
+                        }
+                    } else {
+                        openSwipeDriveId = nil
+                        path.append(RecordsRoute.drive(did))
+                    }
                 }
             }
         case "parking":
@@ -705,193 +711,124 @@ private struct PowerWaveformBackdrop: View {
     }
 }
 
-// MARK: - Frequent Charging Station Prompt Banner & Promo Modal (Screenshots 5 & 6)
-private struct GlowingChargePinIcon: View {
-    var size: CGFloat = 28
+// MARK: - Swipe-Left Quick Category Row for Drive Cards
+private struct SwipeableDriveRow<Content: View>: View {
+    let driveId: Int
+    let currentCategory: String?
+    let isDisabled: Bool
+    @Binding var openSwipeDriveId: Int?
+    let onSelectCategory: (String?) -> Void
+    @ViewBuilder let content: () -> Content
+
+    @State private var dragOffset: CGFloat = 0
+    @State private var isHorizontalDrag: Bool = false
+
+    private let revealWidth: CGFloat = 198
+
+    private var normalizedCategory: String? {
+        guard let c = currentCategory else { return nil }
+        return c == "business" ? "commute" : c
+    }
+
+    private var isOpen: Bool { openSwipeDriveId == driveId }
+
+    private var effectiveOffset: CGFloat {
+        guard !isDisabled else { return 0 }
+        let base: CGFloat = isOpen ? -revealWidth : 0
+        let raw = base + dragOffset
+        if raw > 0 { return 0 }
+        if raw < -revealWidth {
+            return -revealWidth - (abs(raw) - revealWidth) * 0.2
+        }
+        return raw
+    }
+
+    private var revealProgress: CGFloat {
+        min(1, max(0, -effectiveOffset / revealWidth))
+    }
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(AppTheme.teal.opacity(0.16))
-                .frame(width: size, height: size)
-            Image(systemName: "bolt.fill")
-                .font(.system(size: size * 0.48, weight: .bold))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(hex: 0xFACC15), AppTheme.teal],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+        ZStack(alignment: .trailing) {
+            // Trailing quick category action tray
+            HStack(spacing: 6) {
+                quickActionButton(key: "commute", label: "通勤", icon: "briefcase.fill", color: Color(hex: 0x4F46E5))
+                quickActionButton(key: "personal", label: "个人", icon: "person.fill", color: AppTheme.teal)
+                quickActionButton(key: "travel", label: "旅游", icon: "suitcase.rolling.fill", color: AppTheme.orange)
+            }
+            .padding(.trailing, 4)
+            .frame(width: revealWidth)
+            .opacity(Double(revealProgress))
+            .scaleEffect(0.92 + 0.08 * revealProgress, anchor: .trailing)
+            .allowsHitTesting(!isDisabled && effectiveOffset < -20)
+
+            content()
+                .offset(x: effectiveOffset)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 16, coordinateSpace: .local)
+                        .onChanged { value in
+                            guard !isDisabled else { return }
+                            if value.startLocation.x < 24 { return }
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            if !isHorizontalDrag {
+                                guard abs(dx) > abs(dy) * 1.4 else { return }
+                                // Only intercept leftward drag when closed, or rightward when open
+                                guard (isOpen && dx > 0) || (!isOpen && dx < 0) else { return }
+                                isHorizontalDrag = true
+                            }
+                            dragOffset = dx
+                        }
+                        .onEnded { value in
+                            guard isHorizontalDrag else { return }
+                            let predicted = (isOpen ? -revealWidth : 0) + value.predictedEndTranslation.width
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                if predicted < -revealWidth * 0.42 {
+                                    openSwipeDriveId = driveId
+                                } else if isOpen {
+                                    openSwipeDriveId = nil
+                                }
+                                dragOffset = 0
+                                isHorizontalDrag = false
+                            }
+                        }
                 )
         }
-    }
-}
-
-private struct FrequentStationBanner: View {
-    let station: SuggestedChargingStation
-    let onTap: () -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Button(action: onTap) {
-                HStack(spacing: 10) {
-                    GlowingChargePinIcon(size: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(station.name)
-                            .appFont(size: 14, weight: .bold)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(1)
-                        Text("已在这里充电 \(station.visitCount) 次，设个电价自动计费")
-                            .appFont(size: 12)
-                            .foregroundStyle(AppTheme.textSecondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(AppTheme.textTertiary)
-                }
-                .contentShape(Rectangle())
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isOpen)
+        .onChange(of: isDisabled) { _, disabled in
+            if disabled {
+                dragOffset = 0
+                isHorizontalDrag = false
             }
-            .buttonStyle(.plain)
-
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .frame(width: 26, height: 26)
-                    .background(AppTheme.metricBoxBackground)
-                    .clipShape(Circle())
-            }
-            .buttonStyle(TactilePillButtonStyle())
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: Color.black.opacity(0.035), radius: 8, x: 0, y: 2)
     }
-}
 
-private struct FrequentStationPromoSheet: View {
-    let station: SuggestedChargingStation
-    let onConfigure: () -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
-        VStack(spacing: 18) {
-            GlowingChargePinIcon(size: 64)
-                .shadow(color: AppTheme.teal.opacity(0.28), radius: 14, x: 0, y: 6)
-                .padding(.top, 12)
-
-            VStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.textSecondary)
-                    Text(station.name)
-                        .appFont(size: 13)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .lineLimit(1)
-                }
-
-                Text("常去的充电站，自动计费")
-                    .appFont(size: 21, weight: .bold)
-                    .foregroundStyle(AppTheme.textPrimary)
-
-                Text("按时段设好峰谷电价，以后在这里充电自动算好费用。")
-                    .appFont(size: 13.5)
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
+    private func quickActionButton(key: String, label: String, icon: String, color: Color) -> some View {
+        let isActive = normalizedCategory == key
+        return Button {
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
+                openSwipeDriveId = nil
+                dragOffset = 0
+                isHorizontalDrag = false
             }
-
-            // Visual 3-tier preview box matching Screenshot 6
-            VStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    VStack(spacing: 4) {
-                        Image(systemName: "moon.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(AppTheme.textSecondary)
-                        Capsule()
-                            .fill(AppTheme.teal)
-                            .frame(height: 16)
-                        Text("¥0.32")
-                            .appFont(size: 11, weight: .medium, design: .rounded)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    VStack(spacing: 4) {
-                        Color.clear.frame(height: 13)
-                        Capsule()
-                            .fill(AppTheme.teal.opacity(0.45))
-                            .frame(height: 16)
-                        Text("¥0.66")
-                            .appFont(size: 11, weight: .medium, design: .rounded)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    VStack(spacing: 4) {
-                        Image(systemName: "sun.max.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(AppTheme.textSecondary)
-                        Capsule()
-                            .fill(AppTheme.teal.opacity(0.68))
-                            .frame(height: 16)
-                        Text("¥1.05")
-                            .appFont(size: 11, weight: .medium, design: .rounded)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                }
-
-                HStack {
-                    HStack(spacing: 4) {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(AppTheme.teal)
-                        let sampleKwh = station.sampleEnergyKwh ?? 36.0
-                        Text(String(format: "%.1f kWh", sampleKwh))
-                            .appFont(size: 13, weight: .semibold, design: .rounded)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    Spacer()
-                    let estCost = (station.sampleEnergyKwh ?? 36.0) * 0.32
-                    Text(String(format: "≈ ¥%.2f", estCost))
-                        .appFont(size: 14.5, weight: .bold, design: .rounded)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .monospacedDigit()
-                }
+            onSelectCategory(isActive ? nil : key)
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: isActive ? "checkmark.circle.fill" : icon)
+                    .font(.system(size: 16, weight: .semibold))
+                Text(label)
+                    .appFont(size: 11.5, weight: .semibold)
             }
-            .padding(14)
-            .background(AppTheme.metricBoxBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 20)
-
-            VStack(spacing: 12) {
-                Button(action: onConfigure) {
-                    Text("设置电价")
-                        .appFont(size: 16, weight: .bold)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(AppTheme.teal)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(TactilePillButtonStyle())
-
-                Button(action: onDismiss) {
-                    Text("以后再说")
-                        .appFont(size: 14.5, weight: .medium)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 16)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 12)
+            .background(isActive ? color : color.opacity(0.86))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(isActive ? 0.85 : 0.0), lineWidth: 1.5)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .background(Color.white.ignoresSafeArea())
-        .presentationDetents([.height(440)])
-        .presentationDragIndicator(.visible)
+        .buttonStyle(TactilePillButtonStyle())
     }
 }
 
@@ -1174,14 +1111,27 @@ struct ChargeTimelineCard: View {
 
                         Spacer(minLength: 4)
 
-                        HStack(spacing: 3) {
-                            Text(Formatters.formatTimeRange(startISO: item.startDate, endISO: item.endDate, isOngoing: item.isOngoing == true))
-                                .appFont(size: 11.5, weight: .medium)
-                                .foregroundStyle(AppTheme.textSecondary)
-                                .monospacedDigit()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(AppTheme.textTertiary)
+                        if item.isOngoing == true {
+                            HStack(spacing: 5) {
+                                BreathingDot(color: AppTheme.green)
+                                Text("充电中")
+                                    .appFont(size: 11, weight: .semibold)
+                                    .foregroundStyle(AppTheme.darkGreen)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(AppTheme.green.opacity(0.13))
+                            .clipShape(Capsule())
+                        } else {
+                            HStack(spacing: 3) {
+                                Text(Formatters.formatTimeRange(startISO: item.startDate, endISO: item.endDate, isOngoing: false))
+                                    .appFont(size: 11.5, weight: .medium)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                    .monospacedDigit()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(AppTheme.textTertiary)
+                            }
                         }
                     }
 
@@ -1206,6 +1156,26 @@ struct ChargeTimelineCard: View {
                         showEditIcon: false
                     ) {
                         onTapCost()
+                    }
+                } else if item.isOngoing == true && (item.matchedStationRuleId ?? item.stationRuleId) != nil {
+                    FeeBadgeButton(
+                        text: "自动计费中",
+                        icon: "bolt.fill",
+                        tint: AppTheme.teal,
+                        backgroundColor: AppTheme.teal.opacity(0.12),
+                        showEditIcon: false
+                    ) {
+                        onTapCard()
+                    }
+                } else if item.isOngoing == true {
+                    FeeBadgeButton(
+                        text: "充电中 · 待计费",
+                        icon: "bolt.fill",
+                        tint: AppTheme.orange,
+                        backgroundColor: AppTheme.orange.opacity(0.12),
+                        showEditIcon: false
+                    ) {
+                        onTapCard()
                     }
                 } else {
                     FeeBadgeButton(

@@ -84,13 +84,13 @@ private struct CachedRecentSummary: Codable {
 final class RecordsViewModel: ObservableObject {
     @Published var recentDrive: RecentDriveSummary?
     @Published var recentCharge: RecentChargeSummary?
-    @Published var suggestedStation: SuggestedChargingStation?
     @Published var items: [TimelineItem] = [] {
         didSet { rebuildSections() }
     }
     @Published private(set) var groupedSections: [TimelineSection] = []
     private(set) var prefetchTriggerId: String? = nil
     @Published var isLoading = false
+    @Published var isRefreshing = false
     @Published var isLoadingMore = false
     @Published var hasMore = false
     @Published var errorMessage: String?
@@ -138,8 +138,10 @@ final class RecordsViewModel: ObservableObject {
         prefetchTriggerId = items.isEmpty ? nil : items[max(0, items.count - 3)].id
     }
 
-    func loadAll(api: APIClient, allowBackfill: Bool = true) async {
-        isLoading = true
+    func loadAll(api: APIClient, allowBackfill: Bool = true, showInitialSpinner: Bool = true) async {
+        if showInitialSpinner || items.isEmpty {
+            isLoading = true
+        }
         errorMessage = nil
         currentPage = 1
 
@@ -169,7 +171,6 @@ final class RecordsViewModel: ObservableObject {
             let (recentRes, timelineRes) = try await (recentTask, timelineTask)
             self.recentDrive = recentRes.drive
             self.recentCharge = recentRes.charge
-            self.suggestedStation = recentRes.suggestedStation
             self.items = timelineRes.items
             self.hasMore = timelineRes.hasMore
             if !api.isDemoMode && !hasActiveFilter {
@@ -186,6 +187,24 @@ final class RecordsViewModel: ObservableObject {
             self.errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    /// Cancellation-safe pull-to-refresh that keeps the loading indicator visible until completion.
+    func refresh(api: APIClient) async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        let start = Date()
+        await Task { @MainActor in
+            await self.loadAll(api: api, allowBackfill: false, showInitialSpinner: false)
+        }.value
+
+        let elapsed = Date().timeIntervalSince(start)
+        if elapsed < 0.35 {
+            let remainingNs = UInt64((0.35 - elapsed) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: remainingNs)
+        }
     }
 
     func loadMore(api: APIClient) async {
@@ -282,12 +301,18 @@ final class RecordsViewModel: ObservableObject {
         }
     }
 
-    func dismissSuggestedStation(api: APIClient) async {
-        guard let st = suggestedStation else { return }
-        suggestedStation = nil
-        try? await api.dismissSuggestedStation(
-            DismissStationPayload(name: st.name, latitude: st.latitude, longitude: st.longitude, radiusM: 200)
-        )
+    func quickTagDrive(driveId: Int, category: String?, api: APIClient) async -> Bool {
+        guard let idx = items.firstIndex(where: { $0.driveId == driveId }) else { return false }
+        let previous = items[idx].category
+        items[idx].category = category
+        do {
+            try await api.batchTagDrives(driveIds: [driveId], category: category)
+            return true
+        } catch {
+            items[idx].category = previous
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
 
     func resetFilters() {
