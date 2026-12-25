@@ -180,8 +180,11 @@ struct DayRecordsSheet: View {
     let dateKey: String
     let response: DayRecordsResponse?
     let onSelectRoute: (RecordsRoute) -> Void
+    var onFeeUpdated: (() -> Void)? = nil
 
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @State private var editingParking: TimelineItem? = nil
 
     var body: some View {
         NavigationStack {
@@ -203,7 +206,11 @@ struct DayRecordsSheet: View {
                             if item.type == "drive", let did = item.driveId {
                                 DriveTimelineCard(item: item) { onSelectRoute(.drive(did)) }
                             } else if item.type == "parking", let key = item.parkingKey {
-                                ParkingTimelineCard(item: item, onTapCard: { onSelectRoute(.parking(key)) }, onTapFee: {})
+                                ParkingTimelineCard(
+                                    item: item,
+                                    onTapCard: { onSelectRoute(.parking(key)) },
+                                    onTapFee: { editingParking = item }
+                                )
                             }
                         }
                     } else {
@@ -219,6 +226,22 @@ struct DayRecordsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("关闭") { dismiss() }
+                }
+            }
+            .sheet(item: $editingParking) { item in
+                FeeEditSheet(
+                    title: "设置停车费用",
+                    subtitle: item.address,
+                    initialAmount: item.feeAmount ?? 0,
+                    presets: [0, 5, 10, 20],
+                    helperText: "手动修改后，围栏自动计费将不再覆盖此记录。"
+                ) { amount in
+                    if let key = item.parkingKey {
+                        try? await appState.apiClient.updateParkingFee(parkingKey: key, feeAmount: amount)
+                        appState.notifyRecordsChanged()
+                        appState.notifyStatsChanged()
+                        onFeeUpdated?()
+                    }
                 }
             }
         }

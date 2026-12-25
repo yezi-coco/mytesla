@@ -161,13 +161,9 @@ struct ParkingDetailView: View {
     private func locationCard(_ d: ParkingDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                ZStack {
-                    Circle().fill(AppTheme.blue).frame(width: 30, height: 30)
-                    Text("P").appFont(size: 15, weight: .bold, design: .rounded).foregroundStyle(.white)
-                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isPrivateMode ? "停车地点已隐藏" : d.address)
-                        .appFont(size: 15.5, weight: .bold)
+                        .appFont(size: 16, weight: .bold)
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                     Text("\(Formatters.formatSectionDate(d.startDate)) · \(Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate, isOngoing: d.isOngoing))")
@@ -272,15 +268,7 @@ struct ParkingDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            // Compact 3-lane legend
-            HStack(spacing: 12) {
-                Spacer()
-                ganttLegendItem(color: AppTheme.orange, label: "唤醒")
-                ganttLegendItem(color: AppTheme.blue, label: "休眠")
-                ganttLegendItem(color: AppTheme.textTertiary, label: "离线")
-            }
-
-            // 3-Lane Gantt timeline
+            // 3-Lane Gantt timeline with inline dot labels (no redundant legend row)
             VStack(spacing: 8) {
                 ganttLaneRow(label: "唤醒", lane: "wake", color: AppTheme.orange, segments: g.segments)
                 ganttLaneRow(label: "休眠", lane: "asleep", color: AppTheme.blue, segments: g.segments)
@@ -306,28 +294,22 @@ struct ParkingDetailView: View {
             .appFont(size: 10.5, weight: .medium)
             .foregroundStyle(AppTheme.textSecondary)
             .monospacedDigit()
-            .padding(.leading, 38)
+            .padding(.leading, 48)
         }
         .appCard()
     }
 
-    private func ganttLegendItem(color: Color, label: String) -> some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-            Text(label)
-                .appFont(size: 10.5, weight: .medium)
-                .foregroundStyle(AppTheme.textSecondary)
-        }
-    }
-
     private func ganttLaneRow(label: String, lane: String, color: Color, segments: [SleepSegment]) -> some View {
         HStack(spacing: 8) {
-            Text(label)
-                .appFont(size: 11.5, weight: .medium)
-                .foregroundStyle(AppTheme.textSecondary)
-                .frame(width: 30, alignment: .leading)
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+                Text(label)
+                    .appFont(size: 11.5, weight: .medium)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            .frame(width: 40, alignment: .leading)
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {

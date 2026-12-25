@@ -46,7 +46,7 @@ struct CategoriesView: View {
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
                     .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
 
-                    Text("请在「记录」页右上角点击「分类」按钮，批量勾选行车记录并标记分类。")
+                    Text("左滑行车卡片可快捷分类，也可在「记录」页右上角批量勾选分类；同时设置「家」和「公司」后将自动识别通勤行程。")
                         .appFont(size: 12.5)
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

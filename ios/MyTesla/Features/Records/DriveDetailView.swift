@@ -139,117 +139,155 @@ struct DriveDetailView: View {
         return d.routePoints[idx]
     }
 
-    // MARK: - Overview Card
+    // MARK: - Overview Card (Option B: Editorial Hero Anchor + Full-Width SoC Bar)
     private func overviewCard(_ d: DriveDetail) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                HStack(spacing: 6) {
-                    Text(Formatters.formatSectionDate(d.startDate))
-                        .appFont(size: 15, weight: .bold)
-                        .foregroundStyle(AppTheme.textPrimary)
-                    Text("· \(Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate))")
-                        .appFont(size: 13, weight: .medium)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .monospacedDigit()
-                }
-                Spacer()
-                Button {
-                    withAnimation(.easeInOut(duration: 0.15)) { isPrivateMode.toggle() }
-                } label: {
-                    Image(systemName: isPrivateMode ? "eye.fill" : "eye.slash")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(isPrivateMode ? AppTheme.blue : AppTheme.textSecondary)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-            }
+            // Header row: date/time + category capsule + privacy toggle
+            HStack(spacing: 8) {
+                Text("\(Formatters.formatSectionDate(d.startDate)) · \(Formatters.formatTimeRange(startISO: d.startDate, endISO: d.endDate))")
+                    .appFont(size: 12.5, weight: .medium)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
-            // Start & End timeline rows
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    Circle().fill(AppTheme.green).frame(width: 8, height: 8)
-                        .overlay(Circle().stroke(AppTheme.green.opacity(0.25), lineWidth: 3))
-                    Text(Formatters.maskAddress(d.startAddress, isPrivate: isPrivateMode))
-                        .appFont(size: 14.5, weight: .medium)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
-                }
-                HStack(spacing: 10) {
-                    Circle().fill(AppTheme.red).frame(width: 8, height: 8)
-                        .overlay(Circle().stroke(AppTheme.red.opacity(0.25), lineWidth: 3))
-                    Text(Formatters.maskAddress(d.endAddress, isPrivate: isPrivateMode))
-                        .appFont(size: 14.5, weight: .medium)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
-                }
-            }
+                Spacer(minLength: 4)
 
-            // 3 Core metrics
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(String(format: "%.1f", d.distanceKm))
-                            .numericFont(size: 23)
-                        Text("km")
-                            .appFont(size: 12)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    Text("里程").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Formatters.formatDuration(minutes: d.durationMin))
-                        .numericFont(size: 23)
-                    Text("时长").appFont(size: 11.5).foregroundStyle(AppTheme.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 5) {
-                        let s = d.startBatteryLevel.map { "\($0)%" } ?? "--"
-                        let e = d.endBatteryLevel.map { "\($0)%" } ?? "--"
-                        Text("\(s) → \(e)")
-                            .appFont(size: 14.5, weight: .bold, design: .rounded)
-                            .monospacedDigit()
-                            .foregroundStyle(AppTheme.textPrimary)
-                        if let sVal = d.startBatteryLevel, let eVal = d.endBatteryLevel {
-                            Text("\(eVal - sVal)%")
-                                .appFont(size: 10.5, weight: .semibold, design: .rounded)
-                                .foregroundStyle(AppTheme.orange)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(AppTheme.orange.opacity(0.14))
-                                .clipShape(Capsule())
-                        }
-                    }
-                    if let sr = d.startRangeKm, let er = d.endRangeKm {
-                        Text(String(format: "续航 %.1f → %.1f km", sr, er))
-                            .appFont(size: 11)
-                            .foregroundStyle(AppTheme.textSecondary)
-                            .monospacedDigit()
-                    }
-                }
-                .frame(maxWidth: 150, alignment: .leading)
-            }
-
-            Divider()
-
-            HStack {
                 Button {
                     showCategorySheet = true
                 } label: {
                     if let cat = d.category {
                         CategoryTagCapsule(category: cat)
                     } else {
-                        Text("分类")
-                            .appFont(size: 13, weight: .semibold)
-                            .foregroundStyle(AppTheme.blue)
+                        HStack(spacing: 3) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text("分类")
+                                .appFont(size: 11, weight: .semibold)
+                        }
+                        .foregroundStyle(AppTheme.blue)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(AppTheme.blue.opacity(0.10))
+                        .clipShape(Capsule())
                     }
                 }
-                .buttonStyle(.plain)
-                Spacer()
+                .buttonStyle(TactilePillButtonStyle())
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { isPrivateMode.toggle() }
+                } label: {
+                    Image(systemName: isPrivateMode ? "eye.fill" : "eye.slash")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(isPrivateMode ? AppTheme.blue : AppTheme.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .background(Color.black.opacity(0.04))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(TactilePillButtonStyle())
             }
+
+            // Editorial Hero Anchor: 32pt distance + duration pill on left; right-aligned route on right
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(String(format: "%.1f", d.distanceKm))
+                            .numericFont(size: 32)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("km")
+                            .appFont(size: 14, weight: .semibold)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.fill")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(Formatters.formatDuration(minutes: d.durationMin))
+                            .appFont(size: 11.5, weight: .semibold, design: .rounded)
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(AppTheme.blue)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.blue.opacity(0.10))
+                    .clipShape(Capsule())
+                }
+
+                Spacer(minLength: 4)
+
+                VStack(alignment: .trailing, spacing: 8) {
+                    HStack(spacing: 7) {
+                        Text(Formatters.maskAddress(d.startAddress, isPrivate: isPrivateMode))
+                            .appFont(size: 13, weight: .semibold)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+                        Circle()
+                            .fill(AppTheme.green)
+                            .frame(width: 7, height: 7)
+                            .overlay(Circle().stroke(AppTheme.green.opacity(0.22), lineWidth: 2.5))
+                    }
+                    HStack(spacing: 7) {
+                        Text(Formatters.maskAddress(d.endAddress, isPrivate: isPrivateMode))
+                            .appFont(size: 13, weight: .semibold)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+                        Circle()
+                            .fill(AppTheme.red)
+                            .frame(width: 7, height: 7)
+                            .overlay(Circle().stroke(AppTheme.red.opacity(0.22), lineWidth: 2.5))
+                    }
+                }
+            }
+
+            // Full-width SoC & range progress bar
+            VStack(spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    let s = d.startBatteryLevel.map { "\($0)%" } ?? "--"
+                    let e = d.endBatteryLevel.map { "\($0)%" } ?? "--"
+                    Text("电量 \(s) → \(e)")
+                        .appFont(size: 12, weight: .bold, design: .rounded)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .monospacedDigit()
+                    if let sVal = d.startBatteryLevel, let eVal = d.endBatteryLevel {
+                        Text("(\(eVal - sVal >= 0 ? "+\(eVal - sVal)" : "\(eVal - sVal)")%)")
+                            .appFont(size: 11.5, weight: .bold, design: .rounded)
+                            .foregroundStyle(Color(hex: 0xD97706))
+                            .monospacedDigit()
+                    }
+                    Spacer(minLength: 4)
+                    if let sr = d.startRangeKm, let er = d.endRangeKm {
+                        Text(String(format: "续航 %.1f → %.1f km", sr, er))
+                            .appFont(size: 11, weight: .medium, design: .rounded)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+
+                if let sVal = d.startBatteryLevel, let eVal = d.endBatteryLevel {
+                    let startFrac = CGFloat(min(max(sVal, 0), 100)) / 100.0
+                    let endFrac = CGFloat(min(max(eVal, 0), 100)) / 100.0
+                    let spanMax = max(startFrac, endFrac)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color.black.opacity(0.08))
+                            Capsule()
+                                .fill(AppTheme.orange.opacity(0.35))
+                                .frame(width: max(4, geo.size.width * spanMax))
+                            Capsule()
+                                .fill(AppTheme.green)
+                                .frame(width: max(4, geo.size.width * endFrac))
+                        }
+                    }
+                    .frame(height: 6)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(AppTheme.metricBoxBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .appCard()
     }

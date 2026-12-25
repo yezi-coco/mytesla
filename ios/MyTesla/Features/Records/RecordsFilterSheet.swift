@@ -41,7 +41,7 @@ struct RecordsFilterSheet: View {
                                     .background(active ? AppTheme.blue : AppTheme.metricBoxBackground)
                                     .clipShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(TactilePillButtonStyle())
                             }
                         }
                     }
@@ -97,7 +97,7 @@ struct RecordsFilterSheet: View {
                                     .background(active ? AppTheme.blue : AppTheme.metricBoxBackground)
                                     .clipShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(TactilePillButtonStyle())
                             }
                         }
 
@@ -163,7 +163,7 @@ struct RecordsFilterSheet: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactilePillButtonStyle())
                 }
                 .padding(20)
             }
@@ -223,6 +223,6 @@ struct RecordsFilterSheet: View {
             .background(active ? AppTheme.blue.opacity(0.1) : AppTheme.metricBoxBackground)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePillButtonStyle())
     }
 }

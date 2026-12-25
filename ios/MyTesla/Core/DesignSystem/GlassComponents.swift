@@ -269,6 +269,7 @@ struct MetricGrid4Col: View {
                         .appFont(size: 10.5, weight: .regular)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)

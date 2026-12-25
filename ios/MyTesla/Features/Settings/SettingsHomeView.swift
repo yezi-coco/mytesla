@@ -22,7 +22,7 @@ struct SettingsHomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
+            ZStack(alignment: .top) {
                 AppTheme.pageBackground.ignoresSafeArea()
 
                 ScrollView {
@@ -223,6 +223,19 @@ struct SettingsHomeView: View {
                     .padding(.horizontal, AppTheme.pagePadding)
                     .padding(.bottom, AppTheme.scrollBottomInset)
                 }
+
+                // Subtle status-bar feathering scrim so scrolled rows don't clash with time/battery text
+                LinearGradient(
+                    stops: [
+                        .init(color: AppTheme.pageBackground.opacity(0.95), location: 0.0),
+                        .init(color: AppTheme.pageBackground.opacity(0.0), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 18)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
             }
             .toolbar(.hidden, for: .navigationBar)
             .enableSwipeBack()

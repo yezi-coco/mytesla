@@ -50,7 +50,7 @@ struct FeeEditSheet: View {
                                     .background(parsedAmount == val ? AppTheme.blue : AppTheme.metricBoxBackground)
                                     .clipShape(Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactilePillButtonStyle())
                         }
                     }
                 }
