@@ -448,14 +448,21 @@ private struct RecentHeroCard: View {
     let onTapDrive: (Int) -> Void
     let onTapCharge: (Int) -> Void
 
+    @Namespace private var heroSegmentNS
+    @State private var pillTab: Int = 0
+    private let slideHeight: CGFloat = 116
+
     private var hasBoth: Bool { drive != nil && charge != nil }
     private var activeTab: Int {
         if hasBoth { return selectedTab == 1 ? 1 : 0 }
         return drive != nil ? 0 : 1
     }
+    private var displayTab: Int {
+        hasBoth ? (pillTab == 1 ? 1 : 0) : activeTab
+    }
 
     private var bgGradient: LinearGradient {
-        if activeTab == 1 {
+        if displayTab == 1 {
             return LinearGradient(
                 colors: [Color(hex: 0xF2FCF7), Color.white],
                 startPoint: .topLeading,
@@ -470,7 +477,7 @@ private struct RecentHeroCard: View {
     }
 
     private var borderTint: Color {
-        activeTab == 1 ? AppTheme.green.opacity(0.14) : AppTheme.blue.opacity(0.10)
+        displayTab == 1 ? AppTheme.green.opacity(0.14) : AppTheme.blue.opacity(0.10)
     }
 
     var body: some View {
@@ -494,11 +501,14 @@ private struct RecentHeroCard: View {
                 Spacer(minLength: 4)
 
                 metaText
+                    .id(displayTab)
+                    .transition(.opacity)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
+            .animation(.easeInOut(duration: 0.25), value: displayTab)
 
             if hasBoth, let drive, let charge {
                 TabView(selection: $selectedTab) {
@@ -508,13 +518,13 @@ private struct RecentHeroCard: View {
                         .tag(1)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 108)
+                .frame(height: slideHeight)
             } else if let drive {
                 driveSlide(drive, showDots: false)
-                    .frame(height: 108)
+                    .frame(height: slideHeight)
             } else if let charge {
                 chargeSlide(charge, showDots: false)
-                    .frame(height: 108)
+                    .frame(height: slideHeight)
             }
         }
         .background(bgGradient)
@@ -524,15 +534,26 @@ private struct RecentHeroCard: View {
                 .stroke(borderTint, lineWidth: 0.7)
         )
         .shadow(color: Color.black.opacity(0.035), radius: 10, x: 0, y: 3)
-        .animation(.snappy(duration: 0.22), value: activeTab)
+        .animation(.easeInOut(duration: 0.25), value: displayTab)
+        .onAppear {
+            pillTab = activeTab
+        }
+        .onChange(of: selectedTab) { _, newVal in
+            let target = newVal == 1 ? 1 : 0
+            guard pillTab != target else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                pillTab = target
+            }
+        }
     }
 
     private func segmentChip(title: String, tag: Int) -> some View {
-        let isActive = activeTab == tag
+        let isActive = displayTab == tag
         return Button {
-            guard activeTab != tag else { return }
+            guard displayTab != tag else { return }
             UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.snappy(duration: 0.22)) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                pillTab = tag
                 selectedTab = tag
             }
         } label: {
@@ -542,11 +563,12 @@ private struct RecentHeroCard: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(
-                    Group {
+                    ZStack {
                         if isActive {
                             Capsule()
                                 .fill(Color.white)
                                 .shadow(color: Color.black.opacity(0.08), radius: 2, x: 0, y: 1)
+                                .matchedGeometryEffect(id: "heroSegThumb", in: heroSegmentNS)
                         }
                     }
                 )
@@ -556,7 +578,7 @@ private struct RecentHeroCard: View {
 
     @ViewBuilder
     private var metaText: some View {
-        if activeTab == 0, let drive {
+        if displayTab == 0, let drive {
             Text("\(Formatters.formatRelativeTime(from: drive.endDate)) · \(Formatters.formatDuration(minutes: drive.durationMin))")
                 .appFont(size: 11.5, weight: .medium, design: .rounded)
                 .foregroundStyle(AppTheme.textSecondary)
@@ -575,14 +597,21 @@ private struct RecentHeroCard: View {
         }
     }
 
-    private func pageDots(current: Int) -> some View {
+    private func pageDots(current: Int, frosted: Bool = false) -> some View {
         HStack(spacing: 4) {
             Capsule()
-                .fill(current == 0 ? AppTheme.blue : Color.black.opacity(0.15))
+                .fill(current == 0 ? AppTheme.blue : Color.black.opacity(0.16))
                 .frame(width: current == 0 ? 12 : 4, height: 4)
             Capsule()
-                .fill(current == 1 ? AppTheme.green : Color.black.opacity(0.15))
+                .fill(current == 1 ? AppTheme.green : Color.black.opacity(0.16))
                 .frame(width: current == 1 ? 12 : 4, height: 4)
+        }
+        .padding(.horizontal, frosted ? 6 : 0)
+        .padding(.vertical, frosted ? 4 : 0)
+        .background {
+            if frosted {
+                Capsule().fill(Color.white.opacity(0.84))
+            }
         }
     }
 
@@ -590,82 +619,87 @@ private struct RecentHeroCard: View {
         Button {
             onTapDrive(drive.driveId)
         } label: {
-            ZStack(alignment: .trailing) {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 2)
+
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(String(format: "%.1f", drive.distanceKm))
+                                .numericFont(size: 24)
+                            Text("km")
+                                .appFont(size: 11.5, weight: .medium)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                        Text("里程")
+                            .appFont(size: 11)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(drive.displayEfficiencyKwh100km.map { String(format: "%.1f", $0) } ?? "--")
+                                .numericFont(size: 24)
+                            Text("kWh/100km")
+                                .appFont(size: 10.5, weight: .medium)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                        Text("能耗")
+                            .appFont(size: 11)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(AppTheme.green)
+                        .frame(width: 6, height: 6)
+                    Text("\(drive.startAddress) → \(drive.endAddress)")
+                        .appFont(size: 12, weight: .medium)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    if showDots {
+                        pageDots(current: 0, frosted: true)
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(AppTheme.textTertiary)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(alignment: .trailing) {
                 if !drive.routePoints.isEmpty {
-                    RouteSnapshotView(coords: drive.routePoints, style: .speedColored)
-                        .frame(width: 170)
-                        .opacity(0.78)
-                        .mask(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.0),
-                                    .init(color: .black.opacity(0.78), location: 0.44),
-                                    .init(color: .black, location: 1.0)
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
+                    RouteSnapshotView(
+                        coords: drive.routePoints,
+                        style: .speedColored,
+                        size: CGSize(width: 185, height: 120)
+                    )
+                    .frame(width: 175, height: slideHeight)
+                    .clipped()
+                    .opacity(0.78)
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: .black.opacity(0.78), location: 0.44),
+                                .init(color: .black, location: 1.0)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
                         )
-                        .allowsHitTesting(false)
+                    )
+                    .allowsHitTesting(false)
                 }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: 2)
-
-                    HStack(alignment: .top, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                Text(String(format: "%.1f", drive.distanceKm))
-                                    .numericFont(size: 24)
-                                Text("km")
-                                    .appFont(size: 11.5, weight: .medium)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            .foregroundStyle(AppTheme.textPrimary)
-                            Text("里程")
-                                .appFont(size: 11)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                Text(drive.displayEfficiencyKwh100km.map { String(format: "%.1f", $0) } ?? "--")
-                                    .numericFont(size: 24)
-                                Text("kWh/100km")
-                                    .appFont(size: 10.5, weight: .medium)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            .foregroundStyle(AppTheme.textPrimary)
-                            Text("能耗")
-                                .appFont(size: 11)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-
-                    Spacer(minLength: 6)
-
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(AppTheme.green)
-                            .frame(width: 6, height: 6)
-                        Text("\(drive.startAddress) → \(drive.endAddress)")
-                            .appFont(size: 12, weight: .medium)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        if showDots {
-                            pageDots(current: 0)
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(AppTheme.textTertiary)
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 13)
             }
             .contentShape(Rectangle())
         }
@@ -676,78 +710,78 @@ private struct RecentHeroCard: View {
         Button {
             onTapCharge(charge.chargeId)
         } label: {
-            ZStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 2)
+
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        let s = charge.startSoc.map { "\($0)%" } ?? "--"
+                        let e = charge.endSoc.map { "\($0)%" } ?? "--"
+                        Text("\(s) → \(e)")
+                            .numericFont(size: 21)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("电池电量")
+                            .appFont(size: 11)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            let sr = charge.startRangeKm.map(String.init) ?? "--"
+                            let er = charge.endRangeKm.map(String.init) ?? "--"
+                            Text("\(sr) → \(er)")
+                                .numericFont(size: 21)
+                            Text("km")
+                                .appFont(size: 11, weight: .medium)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                        HStack(spacing: 6) {
+                            Text("续航增加")
+                                .appFont(size: 11)
+                                .foregroundStyle(AppTheme.textSecondary)
+                            if let kw = charge.maxPowerKw, kw > 0 {
+                                Text("峰值 \(kw)kW")
+                                    .appFont(size: 10, weight: .semibold, design: .rounded)
+                                    .foregroundStyle(AppTheme.darkGreen)
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(AppTheme.green)
+                        .frame(width: 6, height: 6)
+                    Text(charge.address)
+                        .appFont(size: 12, weight: .medium)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    if showDots {
+                        pageDots(current: 1, frosted: true)
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(AppTheme.textTertiary)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(alignment: .bottom) {
                 if charge.powerPoints.count >= 2 {
                     PowerWaveformBackdrop(values: charge.powerPoints)
                         .frame(height: 62)
                         .opacity(0.85)
                         .allowsHitTesting(false)
                 }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: 2)
-
-                    HStack(alignment: .top, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            let s = charge.startSoc.map { "\($0)%" } ?? "--"
-                            let e = charge.endSoc.map { "\($0)%" } ?? "--"
-                            Text("\(s) → \(e)")
-                                .numericFont(size: 21)
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Text("电池电量")
-                                .appFont(size: 11)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                let sr = charge.startRangeKm.map(String.init) ?? "--"
-                                let er = charge.endRangeKm.map(String.init) ?? "--"
-                                Text("\(sr) → \(er)")
-                                    .numericFont(size: 21)
-                                Text("km")
-                                    .appFont(size: 11, weight: .medium)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            .foregroundStyle(AppTheme.textPrimary)
-                            HStack(spacing: 6) {
-                                Text("续航增加")
-                                    .appFont(size: 11)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                                if let kw = charge.maxPowerKw, kw > 0 {
-                                    Text("峰值 \(kw)kW")
-                                        .appFont(size: 10, weight: .semibold, design: .rounded)
-                                        .foregroundStyle(AppTheme.darkGreen)
-                                        .monospacedDigit()
-                                }
-                            }
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-
-                    Spacer(minLength: 6)
-
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(AppTheme.green)
-                            .frame(width: 6, height: 6)
-                        Text(charge.address)
-                            .appFont(size: 12, weight: .medium)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        if showDots {
-                            pageDots(current: 1)
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(AppTheme.textTertiary)
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 13)
             }
             .contentShape(Rectangle())
         }
