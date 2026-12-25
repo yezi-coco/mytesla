@@ -274,29 +274,28 @@ struct ChargeDetailView: View {
                 .buttonStyle(TactilePillButtonStyle())
             }
 
-            // Row 2: Energy added vs Duration & SoC
-            HStack(alignment: .bottom) {
+            // Row 2: Energy anchor on left; stacked duration/type/heater pills on right
+            HStack(alignment: .bottom, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Image(systemName: "bolt.fill")
                             .font(.system(size: 11, weight: .bold))
                         Text("已充电量")
-                            .appFont(size: 12, weight: .semibold)
+                            .appFont(size: 11.5, weight: .semibold)
                     }
-                    .foregroundStyle(AppTheme.green)
+                    .foregroundStyle(AppTheme.darkGreen)
 
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(String(format: "+%.1f", d.energyAddedKwh))
-                            .appFont(size: 30, weight: .bold, design: .rounded)
-                            .foregroundStyle(AppTheme.green)
-                            .monospacedDigit()
+                            .numericFont(size: 31)
+                            .foregroundStyle(AppTheme.darkGreen)
                         Text("kWh")
                             .appFont(size: 13, weight: .medium)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
@@ -316,7 +315,7 @@ struct ChargeDetailView: View {
                             Image(systemName: "clock")
                                 .font(.system(size: 10.5, weight: .semibold))
                             Text(Formatters.formatDuration(minutes: d.durationMin))
-                                .appFont(size: 11.5, weight: .semibold, design: .rounded)
+                                .appFont(size: 11, weight: .semibold, design: .rounded)
                                 .monospacedDigit()
                         }
                         .foregroundStyle(Color(hex: 0x636366))
@@ -324,163 +323,160 @@ struct ChargeDetailView: View {
                         .padding(.vertical, 3.5)
                         .background(AppTheme.metricBoxBackground)
                         .clipShape(Capsule())
-                    }
 
-                    HStack(spacing: 6) {
-                        let sStr = d.startBatteryLevel.map { "\($0)%" } ?? "--"
-                        let eStr = d.endBatteryLevel.map { "\($0)%" } ?? "--"
-                        Text("\(sStr) → \(eStr)")
-                            .appFont(size: 14.5, weight: .bold, design: .rounded)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .monospacedDigit()
-                        Text(Formatters.formatSignedPercent(d.socDelta))
-                            .appFont(size: 11, weight: .bold, design: .rounded)
-                            .monospacedDigit()
-                            .foregroundStyle(AppTheme.darkGreen)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2.5)
-                            .background(AppTheme.green.opacity(0.14))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    }
-                }
-            }
-
-            // Row 3: 32-segment battery bar (higher power = deeper green)
-            powerShadedBatteryBar(d)
-
-            // Row 4: Range delta
-            HStack {
-                let sR = d.startRangeKm.map { String(format: "%.1f", $0) } ?? "--"
-                let eR = d.endRangeKm.map { String(format: "%.1f", $0) } ?? "--"
-                Text("续航 \(sR) → \(eR) km")
-                    .appFont(size: 12.5, weight: .medium, design: .rounded)
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .monospacedDigit()
-                Spacer()
-                if let addedR = d.rangeAddedKm {
-                    Text("+\(addedR) km")
-                        .appFont(size: 12.5, weight: .bold, design: .rounded)
+                        HStack(spacing: 3.5) {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 10, weight: .bold))
+                            Text(d.chargeType == "超充 DC" ? "直流快充" : d.chargeType)
+                                .appFont(size: 11, weight: .semibold)
+                        }
                         .foregroundStyle(AppTheme.darkGreen)
-                        .monospacedDigit()
-                }
-            }
-
-            // Row 5: Scheme A pills (charge type + optional battery heater duration)
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 10.5, weight: .bold))
-                    Text(d.chargeType == "超充 DC" ? "直流快充" : d.chargeType)
-                        .appFont(size: 11.5, weight: .semibold)
-                }
-                .foregroundStyle(AppTheme.darkGreen)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(AppTheme.green.opacity(0.12))
-                .clipShape(Capsule())
-
-                if let heaterMin = d.batteryHeaterMin, heaterMin >= 0.5 {
-                    HStack(spacing: 4) {
-                        Image(systemName: "flame.fill")
-                            .font(.system(size: 10.5, weight: .semibold))
-                        Text("电池加热 \(Formatters.formatDuration(minutes: heaterMin))")
-                            .appFont(size: 11.5, weight: .semibold, design: .rounded)
-                            .monospacedDigit()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(AppTheme.green.opacity(0.12))
+                        .clipShape(Capsule())
                     }
-                    .foregroundStyle(Color(hex: 0xEA580C))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color(hex: 0xFFF1E6))
-                    .clipShape(Capsule())
+
+                    if let heaterMin = d.batteryHeaterMin, heaterMin >= 0.5 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text("电池加热 \(Formatters.formatDuration(minutes: heaterMin))")
+                                .appFont(size: 11, weight: .semibold, design: .rounded)
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(Color(hex: 0xEA580C))
+                        .padding(.horizontal, 8.5)
+                        .padding(.vertical, 3.5)
+                        .background(Color(hex: 0xFFF1E6))
+                        .clipShape(Capsule())
+                    }
                 }
-                Spacer()
             }
+
+            // Row 3: Unified SoC & Range progress bar box (matching DriveDetailView Option B)
+            unifiedSocRangeBar(d)
         }
         .appCard(padding: 16)
     }
 
-    private func powerShadedBatteryBar(_ d: ChargeDetail) -> some View {
-        let barCount = 32
-        let startSoc = Double(d.startBatteryLevel ?? 0)
-        let endSoc = Double(d.endBatteryLevel ?? 0)
-        let resolvedPowers = resolveBatteryBarPowers(d, barCount: barCount)
+    private func unifiedSocRangeBar(_ d: ChargeDetail) -> some View {
+        let sStr = d.startBatteryLevel.map { "\($0)%" } ?? "--"
+        let eStr = d.endBatteryLevel.map { "\($0)%" } ?? "--"
+        let sR = d.startRangeKm.map { String(format: "%.1f", $0) } ?? "--"
+        let eR = d.endRangeKm.map { String(format: "%.1f", $0) } ?? "--"
 
-        let chargedPowers: [Double] = (0..<barCount).compactMap { idx in
-            let midSoc = (Double(idx) + 0.5) * (100.0 / Double(barCount))
-            guard midSoc >= startSoc, midSoc <= endSoc else { return nil }
-            return resolvedPowers[idx]
-        }
-        let minP = chargedPowers.min() ?? 0
-        let maxP = chargedPowers.max() ?? 0
+        let startSoc = Double(min(max(d.startBatteryLevel ?? 0, 0), 100))
+        let endSoc = Double(min(max(d.endBatteryLevel ?? 0, 0), 100))
+        let startFrac = CGFloat(startSoc / 100.0)
+        let endFrac = CGFloat(endSoc / 100.0)
+        let gradientStops = chargedPowerGradientStops(d, startSoc: startSoc, endSoc: endSoc)
 
-        return HStack(spacing: 0) {
-            HStack(spacing: 2.5) {
-                ForEach(0..<barCount, id: \.self) { idx in
-                    let bandWidth = 100.0 / Double(barCount)
-                    let bandEnd = Double(idx + 1) * bandWidth
-                    let midSoc = (Double(idx) + 0.5) * bandWidth
-
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(
-                            segmentColor(
-                                idx: idx,
-                                bandEnd: bandEnd,
-                                midSoc: midSoc,
-                                startSoc: startSoc,
-                                endSoc: endSoc,
-                                power: resolvedPowers[idx],
-                                minP: minP,
-                                maxP: maxP
-                            )
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 22)
+        return VStack(spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("电量 \(sStr) → \(eStr)")
+                    .appFont(size: 12, weight: .bold, design: .rounded)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .monospacedDigit()
+                if let delta = d.socDelta {
+                    Text("(\(Formatters.formatSignedPercent(delta)))")
+                        .appFont(size: 11.5, weight: .bold, design: .rounded)
+                        .foregroundStyle(AppTheme.darkGreen)
+                        .monospacedDigit()
                 }
+                Spacer(minLength: 4)
+                Text("续航 \(sR) → \(eR) km")
+                    .appFont(size: 11, weight: .medium, design: .rounded)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
             }
-            .padding(5)
-            .background(Color(hex: 0xFAFAFC))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.black.opacity(0.09), lineWidth: 1)
-            )
 
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(Color.black.opacity(0.14))
-                .frame(width: 3.5, height: 14)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.black.opacity(0.08))
+
+                    if startFrac > 0 {
+                        Rectangle()
+                            .fill(Color(hex: 0xCBD5E1))
+                            .frame(width: geo.size.width * min(startFrac, endFrac > 0 ? max(startFrac, endFrac) : startFrac))
+                    }
+
+                    if endFrac > startFrac {
+                        Rectangle()
+                            .fill(
+                                LinearGradient(
+                                    stops: gradientStops,
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: max(4, geo.size.width * (endFrac - startFrac)))
+                            .offset(x: geo.size.width * startFrac)
+                    } else if endFrac > 0 && endSoc == startSoc {
+                        Rectangle()
+                            .fill(AppTheme.green)
+                            .frame(width: max(4, geo.size.width * endFrac))
+                    }
+                }
+                .clipShape(Capsule())
+            }
+            .frame(height: 7)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(AppTheme.metricBoxBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func segmentColor(
-        idx: Int,
-        bandEnd: Double,
-        midSoc: Double,
-        startSoc: Double,
-        endSoc: Double,
-        power: Double?,
-        minP: Double,
-        maxP: Double
-    ) -> Color {
-        if endSoc <= startSoc {
-            return bandEnd <= endSoc ? AppTheme.green : Color.black.opacity(0.06)
+    private func chargedPowerGradientStops(_ d: ChargeDetail, startSoc: Double, endSoc: Double) -> [Gradient.Stop] {
+        let span = endSoc - startSoc
+        guard span > 0 else {
+            return [
+                .init(color: Color(hex: 0x6EE7B7), location: 0.0),
+                .init(color: AppTheme.green, location: 1.0)
+            ]
         }
-        if midSoc < startSoc {
-            return Color(hex: 0xA7F3D0).opacity(0.65)
+        let barCount = 32
+        let resolvedPowers = resolveBatteryBarPowers(d, barCount: barCount)
+        let bandWidth = 100.0 / Double(barCount)
+
+        let activeSamples: [(soc: Double, power: Double)] = (0..<barCount).compactMap { idx in
+            let midSoc = (Double(idx) + 0.5) * bandWidth
+            guard midSoc >= startSoc, midSoc <= endSoc, let p = resolvedPowers[idx] else { return nil }
+            return (midSoc, p)
         }
-        if midSoc > endSoc {
-            return Color.black.opacity(0.06)
+
+        guard !activeSamples.isEmpty else {
+            return [
+                .init(color: Color(hex: 0x6EE7B7), location: 0.0),
+                .init(color: AppTheme.green, location: 1.0)
+            ]
         }
-        guard let p = power else {
-            return AppTheme.green
+
+        let minP = activeSamples.map(\.power).min() ?? 0
+        let maxP = activeSamples.map(\.power).max() ?? 0
+        var stops: [Gradient.Stop] = activeSamples.map { sample in
+            let t: Double
+            if maxP - minP >= 5.0 {
+                let floor = minP * 0.6
+                t = min(1.0, max(0.0, (sample.power - floor) / max(maxP - floor, 1.0)))
+            } else {
+                t = min(0.85, max(0.25, sample.power / 120.0))
+            }
+            let loc = min(1.0, max(0.0, (sample.soc - startSoc) / span))
+            return Gradient.Stop(color: interpolatePowerGreen(t: t), location: loc)
         }
-        let t: Double
-        if maxP - minP >= 5.0 {
-            let floor = minP * 0.6
-            t = min(1.0, max(0.0, (p - floor) / max(maxP - floor, 1.0)))
-        } else {
-            t = min(0.85, max(0.25, p / 120.0))
+
+        if let first = stops.first, first.location > 0.0 {
+            stops.insert(.init(color: first.color, location: 0.0), at: 0)
         }
-        return interpolatePowerGreen(t: t)
+        if let last = stops.last, last.location < 1.0 {
+            stops.append(.init(color: last.color, location: 1.0))
+        }
+        return stops
     }
 
     /// Interpolates mint (#6EE7B7) -> emerald (#10B981) -> deep forest green (#047857)
