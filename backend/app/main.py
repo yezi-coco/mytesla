@@ -44,7 +44,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="MyTesla Personal API",
-    version="1.0.0",
+    version="1.0.1",
     description="Lightweight BFF service reading local TeslaMate PostgreSQL for MyTesla iOS app.",
     lifespan=lifespan,
 )
