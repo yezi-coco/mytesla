@@ -9,6 +9,12 @@ actor ReverseGeocoderService {
     private var inFlightKeys: Set<String> = []
     private var resolvedCache: [String: String] = [:]
 
+    static func containsChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            (0x4E00...0x9FFF).contains(scalar.value)
+        }
+    }
+
     private func cacheKey(lat: Double, lon: Double) -> String {
         String(format: "%.4f,%.4f", lat, lon)
     }
@@ -35,13 +41,29 @@ actor ReverseGeocoderService {
             let location = CLLocation(latitude: lat, longitude: lon)
             let placemarks = try await geocoder.reverseGeocodeLocation(
                 location,
-                preferredLocale: Locale(identifier: "zh_CN")
+                preferredLocale: Locale(identifier: "zh-Hans-CN")
             )
             guard let pm = placemarks.first else { return nil }
 
             let poi = pm.name ?? pm.thoroughfare ?? pm.subLocality ?? "未知地点"
             let city = pm.locality ?? pm.administrativeArea ?? ""
-            let shortName = city.isEmpty || poi.contains(city) ? poi : "\(poi), \(city)"
+            var shortName = city.isEmpty || poi.contains(city) ? poi : "\(poi), \(city)"
+
+            // Prevent non-Chinese responses (e.g. proxy/VPN海外路由) from poisoning China address cache
+            let inChina = !CoordTransform.outOfChina(lat: lat, lon: lon)
+            if inChina && !Self.containsChinese(shortName) {
+                let cjkCandidates = [pm.name, pm.thoroughfare, pm.subLocality, pm.locality, pm.administrativeArea]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { Self.containsChinese($0) }
+                guard let bestPoi = cjkCandidates.first else {
+                    return nil
+                }
+                let bestCity = [pm.locality, pm.administrativeArea]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first(where: { Self.containsChinese($0) }) ?? ""
+                shortName = bestCity.isEmpty || bestPoi.contains(bestCity) ? bestPoi : "\(bestPoi), \(bestCity)"
+            }
+
             let fullParts = [pm.administrativeArea, pm.locality, pm.subLocality, pm.thoroughfare, pm.subThoroughfare, pm.name]
                 .compactMap { $0 }
                 .filter { !$0.isEmpty }

@@ -9,7 +9,7 @@ import asyncpg
 import httpx
 
 from app.config import settings
-from app.services.geo import geo_cache_key, wgs84_to_gcj02
+from app.services.geo import geo_cache_key, is_valid_cached_address, wgs84_to_gcj02
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +34,11 @@ class AddressResolver:
             "SELECT short_name, full_address FROM app_address_cache WHERE geo_key = $1",
             key,
         )
+        cached_fallback: Optional[str] = None
         if row:
-            return row["short_name"], row["full_address"], False
+            if is_valid_cached_address(lat, lon, row["short_name"]):
+                return row["short_name"], row["full_address"], False
+            cached_fallback = row["short_name"]
 
         # Path A: optional Amap Web API (free personal quota)
         if settings.amap_api_key:
@@ -46,7 +49,7 @@ class AddressResolver:
                 return short_name, full_address, False
 
         # Path B: fallback name + flag for iOS CLGeocoder write-back
-        fb = fallback_name or "未知地点"
+        fb = fallback_name or cached_fallback or "未知地点"
         return fb, fb, True
 
     async def resolve_batch(
@@ -71,7 +74,16 @@ class AddressResolver:
         short_name: str,
         full_address: str,
         source: str = "apple",
-    ) -> None:
+    ) -> bool:
+        if not is_valid_cached_address(lat, lon, short_name):
+            logger.info(
+                "Ignored invalid/non-CJK cached address for %s,%s (source=%s): %s",
+                lat,
+                lon,
+                source,
+                short_name,
+            )
+            return False
         key = geo_cache_key(lat, lon)
         await self._pool.execute(
             """
@@ -90,6 +102,7 @@ class AddressResolver:
             full_address[:256],
             source,
         )
+        return True
 
     async def _fetch_amap(self, wgs_lat: float, wgs_lon: float) -> Optional[Tuple[str, str]]:
         gcj_lat, gcj_lon = wgs84_to_gcj02(wgs_lat, wgs_lon)

@@ -6,8 +6,10 @@ from pathlib import Path
 from app.services.geo import (
     CityIndex,
     gcj02_to_wgs84,
+    has_cjk,
     haversine_meters,
     is_home_work_commute,
+    is_valid_cached_address,
     match_saved_place,
     wgs84_to_gcj02,
 )
@@ -80,6 +82,14 @@ class TestGeo(unittest.TestCase):
         self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2304, 121.4737, places))
         # missing work
         self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2397, 121.4998, [places[0]]))
+
+    def test_has_cjk_and_valid_cached_address(self) -> None:
+        self.assertTrue(has_cjk("陆家嘴金融城"))
+        self.assertFalse(has_cjk("Century Avenue, Shanghai"))
+        self.assertTrue(is_valid_cached_address(31.2304, 121.4737, "世纪大道, 上海市"))
+        self.assertFalse(is_valid_cached_address(31.2304, 121.4737, "Century Avenue, Shanghai"))
+        self.assertFalse(is_valid_cached_address(31.2304, 121.4737, "未知地点"))
+        self.assertTrue(is_valid_cached_address(37.7749, -122.4194, "Market Street, San Francisco"))
 
 
 if __name__ == "__main__":

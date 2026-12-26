@@ -345,9 +345,13 @@ struct SavedPlaceEditView: View {
         geocodeTask = Task {
             try? await Task.sleep(nanoseconds: 550_000_000)
             guard !Task.isCancelled else { return }
-            let location = CLLocation(latitude: targetCoord.latitude, longitude: targetCoord.longitude)
+            let wgs = CoordTransform.gcj02ToWgs84(targetCoord)
+            let location = CLLocation(latitude: wgs.latitude, longitude: wgs.longitude)
             let geocoder = CLGeocoder()
-            if let placemarks = try? await geocoder.reverseGeocodeLocation(location),
+            if let placemarks = try? await geocoder.reverseGeocodeLocation(
+                location,
+                preferredLocale: Locale(identifier: "zh-Hans-CN")
+            ),
                let pm = placemarks.first,
                !Task.isCancelled {
                 let candidate = [pm.name, pm.thoroughfare].compactMap { $0 }.first(where: { !$0.isEmpty })

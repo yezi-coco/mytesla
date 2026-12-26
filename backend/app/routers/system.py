@@ -71,11 +71,11 @@ async def list_cars() -> List[CarItem]:
 @router.post("/addresses/cache", response_model=GenericOkResponse)
 async def save_address_cache(payload: AddressCacheRequest) -> GenericOkResponse:
     resolver = AddressResolver(db.pool)
-    await resolver.save_cache(
+    saved = await resolver.save_cache(
         lat=payload.latitude,
         lon=payload.longitude,
         short_name=payload.short_name,
         full_address=payload.full_address,
         source=payload.source,
     )
-    return GenericOkResponse(message="address cached")
+    return GenericOkResponse(message="address cached" if saved else "address ignored (non-cjk in china)")

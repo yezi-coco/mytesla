@@ -9,7 +9,7 @@ from app.auth import verify_bearer_token
 from app.config import settings
 from app.db import db
 from app.services.analytics import downsample_indices
-from app.services.geo import geo_cache_key
+from app.services.geo import geo_cache_key, is_valid_cached_address
 from app.services.parking import derive_parking_windows
 from app.services.pricing import resolve_parking_fee_state
 from app.services.repository import (
@@ -41,7 +41,9 @@ def _addr_lookup(
     if lat is not None and lon is not None:
         hit = cache_map.get(geo_cache_key(lat, lon))
         if hit:
-            return hit[0], False
+            if is_valid_cached_address(lat, lon, hit[0]):
+                return hit[0], False
+            return (fallback or hit[0] or "未知地点"), True
         return (fallback or "未知地点"), True
     return (fallback or "未知地点"), False
 
@@ -440,7 +442,7 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         clat = float(c_row["lat"]) if c_row["lat"] is not None else None
         clon = float(c_row["lon"]) if c_row["lon"] is not None else None
         c_cache = await load_address_cache_map(db.pool, [(clat, clon)])
-        c_addr, _ = _addr_lookup(c_cache, clat, clon, c_row["address"])
+        c_addr, c_need = _addr_lookup(c_cache, clat, clon, c_row["address"])
         cs_range = c_row["start_rated_range_km"] if c_row["start_rated_range_km"] is not None else c_row["start_ideal_range_km"]
         ce_range = c_row["end_rated_range_km"] if c_row["end_rated_range_km"] is not None else c_row["end_ideal_range_km"]
 
@@ -457,6 +459,9 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
             "max_power_kw": max_power,
             "energy_added_kwh": round(float(c_row["charge_energy_added"] or 0.0), 1),
             "address": c_addr,
+            "lat": clat,
+            "lon": clon,
+            "needs_geocode": c_need,
             "power_points": power_points,
         }
 

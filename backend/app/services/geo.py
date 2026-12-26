@@ -81,6 +81,27 @@ def geo_cache_key(lat: float, lon: float) -> str:
     return f"{lat:.4f},{lon:.4f}"
 
 
+def has_cjk(text: Optional[str]) -> bool:
+    """Return True if text contains at least one CJK Unified Ideograph."""
+    if not text:
+        return False
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+
+def is_valid_cached_address(
+    lat: Optional[float],
+    lon: Optional[float],
+    short_name: Optional[str],
+) -> bool:
+    """Reject empty/placeholder names and non-Chinese names for mainland China coordinates."""
+    cleaned = (short_name or "").strip()
+    if not cleaned or cleaned == "未知地点":
+        return False
+    if lat is not None and lon is not None and not out_of_china(lat, lon):
+        return has_cjk(cleaned)
+    return True
+
+
 def match_saved_place(
     lat: Optional[float],
     lon: Optional[float],
