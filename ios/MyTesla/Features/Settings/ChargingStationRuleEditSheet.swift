@@ -106,46 +106,10 @@ struct ChargingStationRuleEditSheet: View {
                                         }
                                     }
                                     .id("add-slot-footer")
-
-                                    // Recalculate history toggle
-                                    Toggle(isOn: $recalculateHistory) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("回算该站历史充电费用")
-                                                .appFont(size: 14.5, weight: .medium)
-                                                .foregroundStyle(AppTheme.textPrimary)
-                                            Text("仅自动填充未手动修改过的历史记录")
-                                                .appFont(size: 11.5)
-                                                .foregroundStyle(AppTheme.textSecondary)
-                                        }
-                                    }
-                                    .tint(AppTheme.teal)
-                                    .appCard(padding: 14)
-
-                                    if let errorMessage {
-                                        Text(errorMessage)
-                                            .appFont(size: 12.5)
-                                            .foregroundStyle(AppTheme.red)
-                                            .padding(.horizontal, 4)
-                                    }
-
-                                    if existing != nil {
-                                        Button(role: .destructive) {
-                                            showDeleteConfirm = true
-                                        } label: {
-                                            Text("删除此充电站规则")
-                                                .appFont(size: 15, weight: .semibold)
-                                                .foregroundStyle(AppTheme.red)
-                                                .frame(maxWidth: .infinity)
-                                                .padding(.vertical, 13)
-                                                .background(Color.white)
-                                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        }
-                                        .buttonStyle(TactilePillButtonStyle())
-                                    }
                                 }
                                 .padding(.horizontal, AppTheme.pagePadding)
                                 .padding(.top, 6)
-                                .padding(.bottom, 28)
+                                .padding(.bottom, 14)
                                 .background(
                                     GeometryReader { contentGeo in
                                         Color.clear.preference(
@@ -158,7 +122,6 @@ struct ChargingStationRuleEditSheet: View {
                                     }
                                 )
                             }
-                            .coordinateSpace(name: "slotScrollSpace")
                             .onPreferenceChange(SlotScrollBoundsKey.self) { bounds in
                                 let nextTop = bounds.minY < -4
                                 let nextBottom = bounds.maxY > containerGeo.size.height + 4
@@ -183,7 +146,56 @@ struct ChargingStationRuleEditSheet: View {
                         }
                         .allowsHitTesting(false)
                     }
+                    .coordinateSpace(name: "slotScrollSpace")
                 }
+
+                // Fixed bottom footer (never scrolls with time slots)
+                VStack(spacing: 8) {
+                    Divider()
+                        .opacity(0.45)
+                        .padding(.horizontal, -AppTheme.pagePadding)
+
+                    Toggle(isOn: $recalculateHistory) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("回算该站历史充电费用")
+                                .appFont(size: 14, weight: .medium)
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("仅自动填充未手动修改过的历史记录")
+                                .appFont(size: 11)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                    }
+                    .tint(AppTheme.teal)
+                    .appCard(padding: 12)
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .appFont(size: 12)
+                            .foregroundStyle(AppTheme.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 4)
+                    }
+
+                    if existing != nil {
+                        Button(role: .destructive) {
+                            showDeleteConfirm = true
+                        } label: {
+                            Text("删除此充电站规则")
+                                .appFont(size: 14.5, weight: .semibold)
+                                .foregroundStyle(AppTheme.red)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(TactilePillButtonStyle())
+                    }
+                }
+                .padding(.horizontal, AppTheme.pagePadding)
+                .padding(.top, 2)
+                .padding(.bottom, 10)
+                .background(AppTheme.pageBackground)
+                .zIndex(2)
             }
             .background(AppTheme.pageBackground.ignoresSafeArea())
             .navigationTitle(existing == nil ? "设置充电站电价" : "编辑充电站电价")
@@ -352,15 +364,15 @@ struct ChargingStationRuleEditSheet: View {
     }
 
     private func edgeBlurFade(isTop: Bool) -> some View {
-        let height: CGFloat = isTop ? 46 : 52
+        let height: CGFloat = isTop ? 44 : 48
         return ZStack {
             Rectangle()
-                .fill(.ultraThinMaterial)
+                .fill(.thinMaterial)
                 .mask(
                     LinearGradient(
                         stops: [
                             .init(color: .black, location: 0.0),
-                            .init(color: .black.opacity(0.72), location: 0.42),
+                            .init(color: .black.opacity(0.78), location: 0.45),
                             .init(color: .clear, location: 1.0)
                         ],
                         startPoint: isTop ? .top : .bottom,
@@ -369,8 +381,8 @@ struct ChargingStationRuleEditSheet: View {
                 )
             LinearGradient(
                 stops: [
-                    .init(color: AppTheme.pageBackground.opacity(0.94), location: 0.0),
-                    .init(color: AppTheme.pageBackground.opacity(0.55), location: 0.46),
+                    .init(color: AppTheme.pageBackground.opacity(0.90), location: 0.0),
+                    .init(color: AppTheme.pageBackground.opacity(0.42), location: 0.50),
                     .init(color: AppTheme.pageBackground.opacity(0.0), location: 1.0)
                 ],
                 startPoint: isTop ? .top : .bottom,

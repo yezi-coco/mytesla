@@ -120,6 +120,24 @@ def match_saved_place(
     return best
 
 
+def match_charging_station_rule(
+    lat: Optional[float],
+    lon: Optional[float],
+    rules: Sequence[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Return nearest active charging station rule containing (lat, lon) in WGS-84."""
+    if lat is None or lon is None or not rules:
+        return None
+    best: Optional[Dict[str, Any]] = None
+    best_dist = float("inf")
+    for rule in rules:
+        dist = haversine_meters(lat, lon, float(rule["latitude"]), float(rule["longitude"]))
+        if dist <= float(rule["radius_m"]) and dist < best_dist:
+            best_dist = dist
+            best = rule
+    return best
+
+
 def is_home_work_commute(
     start_lat: Optional[float],
     start_lon: Optional[float],

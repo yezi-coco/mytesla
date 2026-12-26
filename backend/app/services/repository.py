@@ -11,7 +11,13 @@ if TYPE_CHECKING:
     import asyncpg
 
 from app.config import settings
-from app.services.geo import geo_cache_key, haversine_meters, is_home_work_commute, match_saved_place
+from app.services.geo import (
+    geo_cache_key,
+    haversine_meters,
+    is_home_work_commute,
+    match_charging_station_rule,
+    match_saved_place,
+)
 from app.services.parking import ActivityWindow, to_utc_aware, to_utc_naive
 from app.services.pricing import TariffSlot, calculate_tou_charging_cost, compute_weighted_avg_price
 
@@ -186,24 +192,6 @@ async def load_active_charging_station_rules(pool: asyncpg.Pool) -> List[Dict[st
         "FROM app_charging_station_rules WHERE is_dismissed = FALSE ORDER BY id ASC"
     )
     return [dict(r) for r in rows]
-
-
-def match_charging_station_rule(
-    lat: Optional[float],
-    lon: Optional[float],
-    rules: List[Dict[str, Any]],
-) -> Optional[Dict[str, Any]]:
-    """Return nearest active charging station rule containing (lat, lon) in WGS-84."""
-    if lat is None or lon is None or not rules:
-        return None
-    best = None
-    best_dist = float("inf")
-    for rule in rules:
-        dist = haversine_meters(lat, lon, float(rule["latitude"]), float(rule["longitude"]))
-        if dist <= float(rule["radius_m"]) and dist < best_dist:
-            best_dist = dist
-            best = rule
-    return best
 
 
 async def auto_classify_commute_drives(

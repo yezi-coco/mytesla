@@ -10,6 +10,7 @@ from app.services.geo import (
     haversine_meters,
     is_home_work_commute,
     is_valid_cached_address,
+    match_charging_station_rule,
     match_saved_place,
     wgs84_to_gcj02,
 )
@@ -90,6 +91,18 @@ class TestGeo(unittest.TestCase):
         self.assertFalse(is_valid_cached_address(31.2304, 121.4737, "Century Avenue, Shanghai"))
         self.assertFalse(is_valid_cached_address(31.2304, 121.4737, "未知地点"))
         self.assertTrue(is_valid_cached_address(37.7749, -122.4194, "Market Street, San Francisco"))
+
+
+    def test_match_charging_station_rule(self) -> None:
+        rules = [
+            {"id": 1, "name": "陆家嘴超充站", "latitude": 31.2397, "longitude": 121.4998, "radius_m": 200},
+            {"id": 2, "name": "世纪公园快充站", "latitude": 31.2156, "longitude": 121.5533, "radius_m": 200},
+        ]
+        matched = match_charging_station_rule(31.2399, 121.5000, rules)
+        self.assertIsNotNone(matched)
+        self.assertEqual(matched["name"], "陆家嘴超充站")
+        self.assertIsNone(match_charging_station_rule(31.2304, 121.4737, rules))
+        self.assertIsNone(match_charging_station_rule(None, 121.4998, rules))
 
 
 if __name__ == "__main__":
