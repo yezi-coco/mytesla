@@ -188,11 +188,18 @@ async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
     addr, full_addr, need_geo = await resolver.resolve(lat, lon, row["address"])
 
     # Match active charging station rule (saved link or nearest radius lookup)
-    matched_station_rule_id: Optional[int] = int(row["station_rule_id"]) if row["station_rule_id"] is not None else None
-    if matched_station_rule_id is None and lat is not None and lon is not None:
-        station_rules = await load_active_charging_station_rules(db.pool)
-        if m := match_charging_station_rule(lat, lon, station_rules):
-            matched_station_rule_id = int(m["id"])
+    saved_rule_id: Optional[int] = int(row["station_rule_id"]) if row["station_rule_id"] is not None else None
+    station_rules = await load_active_charging_station_rules(db.pool)
+    matched_rule = None
+    if saved_rule_id is not None:
+        matched_rule = next((r for r in station_rules if int(r["id"]) == saved_rule_id), None)
+    if matched_rule is None and lat is not None and lon is not None:
+        matched_rule = match_charging_station_rule(lat, lon, station_rules)
+
+    matched_station_rule_id: Optional[int] = int(matched_rule["id"]) if matched_rule is not None else saved_rule_id
+    if matched_rule is not None:
+        addr = str(matched_rule["name"])
+        need_geo = False
 
     return {
         "charge_id": int(row["id"]),

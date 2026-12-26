@@ -55,6 +55,7 @@ def _addr_lookup_with_geofence(
     lat: Optional[float],
     lon: Optional[float],
     fallback: Optional[str],
+    station_rules: Optional[List[Dict[str, Any]]] = None,
 ) -> tuple[str, bool, Optional[Dict[str, Any]]]:
     matched_fence = match_parking_geofence(lat, lon, fences)
     matched_place = match_saved_place(lat, lon, saved_places)
@@ -62,8 +63,24 @@ def _addr_lookup_with_geofence(
         return str(matched_place["name"]), False, matched_fence
     if matched_fence is not None:
         return str(matched_fence["name"]), False, matched_fence
+    if station_rules:
+        if matched_station := match_charging_station_rule(lat, lon, station_rules):
+            return str(matched_station["name"]), False, None
     addr, need_geo = _addr_lookup(cache_map, lat, lon, fallback)
     return addr, need_geo, None
+
+
+def _resolve_charge_station_rule(
+    lat: Optional[float],
+    lon: Optional[float],
+    saved_rule_id: Optional[int],
+    station_rules: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    if saved_rule_id is not None:
+        for rule in station_rules:
+            if int(rule["id"]) == saved_rule_id:
+                return rule
+    return match_charging_station_rule(lat, lon, station_rules)
 
 
 async def _fetch_drive_items(
@@ -74,6 +91,7 @@ async def _fetch_drive_items(
     eff: float,
     fences: Optional[List[Dict[str, Any]]] = None,
     saved_places: Optional[List[Dict[str, Any]]] = None,
+    station_rules: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     params: List[Any] = [car_id]
     where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
@@ -119,6 +137,8 @@ async def _fetch_drive_items(
         fences = await load_parking_geofences(db.pool)
     if saved_places is None:
         saved_places = await load_saved_places(db.pool)
+    if station_rules is None:
+        station_rules = await load_active_charging_station_rules(db.pool)
 
     items: List[Dict[str, Any]] = []
     for r in rows:
@@ -126,8 +146,8 @@ async def _fetch_drive_items(
         slon = float(r["start_lon"]) if r["start_lon"] is not None else None
         elat = float(r["end_lat"]) if r["end_lat"] is not None else None
         elon = float(r["end_lon"]) if r["end_lon"] is not None else None
-        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, r["start_address"])
-        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, r["end_address"])
+        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, r["start_address"], station_rules)
+        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, r["end_address"], station_rules)
 
         dist = float(r["distance"] or 0.0)
         s_range = r["start_rated_range_km"] if r["start_rated_range_km"] is not None else r["start_ideal_range_km"]
@@ -167,6 +187,7 @@ async def _fetch_charge_items(
     car_id: int,
     start_dt: Optional[datetime],
     end_dt: Optional[datetime],
+    station_rules: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     params: List[Any] = [car_id]
     where = ["c.car_id = $1"]
@@ -202,7 +223,8 @@ async def _fetch_charge_items(
 
     coords = [(float(r["lat"]) if r["lat"] is not None else None, float(r["lon"]) if r["lon"] is not None else None) for r in rows]
     cache_map = await load_address_cache_map(db.pool, coords)
-    station_rules = await load_active_charging_station_rules(db.pool)
+    if station_rules is None:
+        station_rules = await load_active_charging_station_rules(db.pool)
 
     items: List[Dict[str, Any]] = []
     for r in rows:
@@ -210,10 +232,11 @@ async def _fetch_charge_items(
         lon = float(r["lon"]) if r["lon"] is not None else None
         addr, need_geo = _addr_lookup(cache_map, lat, lon, r["address"])
         saved_rule_id = int(r["station_rule_id"]) if r["station_rule_id"] is not None else None
-        matched_rule_id = saved_rule_id
-        if matched_rule_id is None:
-            if m := match_charging_station_rule(lat, lon, station_rules):
-                matched_rule_id = int(m["id"])
+        matched_rule = _resolve_charge_station_rule(lat, lon, saved_rule_id, station_rules)
+        matched_rule_id = int(matched_rule["id"]) if matched_rule is not None else saved_rule_id
+        if matched_rule is not None:
+            addr = str(matched_rule["name"])
+            need_geo = False
 
         s_range = r["start_rated_range_km"] if r["start_rated_range_km"] is not None else r["start_ideal_range_km"]
         e_range = r["end_rated_range_km"] if r["end_rated_range_km"] is not None else r["end_ideal_range_km"]
@@ -253,6 +276,7 @@ async def _fetch_parking_items(
     eff: float,
     fences: Optional[List[Dict[str, Any]]] = None,
     saved_places: Optional[List[Dict[str, Any]]] = None,
+    station_rules: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     now = datetime.now(timezone.utc)
     activities = await load_activity_windows(db.pool, car_id, start_dt, end_dt)
@@ -282,10 +306,12 @@ async def _fetch_parking_items(
         fences = await load_parking_geofences(db.pool)
     if saved_places is None:
         saved_places = await load_saved_places(db.pool)
+    if station_rules is None:
+        station_rules = await load_active_charging_station_rules(db.pool)
 
     items: List[Dict[str, Any]] = []
     for w in windows:
-        addr, need_geo, matched_fence = _addr_lookup_with_geofence(cache_map, fences, saved_places, w.latitude, w.longitude, w.address)
+        addr, need_geo, matched_fence = _addr_lookup_with_geofence(cache_map, fences, saved_places, w.latitude, w.longitude, w.address, station_rules)
         range_loss = None
         energy_loss = None
         soc_delta = None
@@ -337,6 +363,7 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
+    station_rules = await load_active_charging_station_rules(db.pool)
     row = await db.pool.fetchrow(
         """
         SELECT
@@ -380,8 +407,8 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         elat = float(row["end_lat"]) if row["end_lat"] is not None else None
         elon = float(row["end_lon"]) if row["end_lon"] is not None else None
         cache_map = await load_address_cache_map(db.pool, [(slat, slon), (elat, elon)])
-        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, row["start_address"])
-        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, row["end_address"])
+        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, row["start_address"], station_rules)
+        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, row["end_address"], station_rules)
 
         dist = float(row["distance"] or 0.0)
         s_range = row["start_rated_range_km"] if row["start_rated_range_km"] is not None else row["start_ideal_range_km"]
@@ -418,10 +445,12 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
             c.start_rated_range_km, c.end_rated_range_km,
             c.start_ideal_range_km, c.end_ideal_range_km,
             p.latitude AS lat, p.longitude AS lon,
-            a.display_name AS address
+            a.display_name AS address,
+            ce.station_rule_id
         FROM charging_processes c
         LEFT JOIN positions p ON p.id = c.position_id
         LEFT JOIN addresses a ON a.id = c.address_id
+        LEFT JOIN app_charge_extras ce ON ce.charge_id = c.id
         WHERE c.car_id = $1
         ORDER BY c.start_date DESC
         LIMIT 1
@@ -443,6 +472,10 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         clon = float(c_row["lon"]) if c_row["lon"] is not None else None
         c_cache = await load_address_cache_map(db.pool, [(clat, clon)])
         c_addr, c_need = _addr_lookup(c_cache, clat, clon, c_row["address"])
+        c_saved_rule_id = int(c_row["station_rule_id"]) if c_row["station_rule_id"] is not None else None
+        if matched_rule := _resolve_charge_station_rule(clat, clon, c_saved_rule_id, station_rules):
+            c_addr = str(matched_rule["name"])
+            c_need = False
         cs_range = c_row["start_rated_range_km"] if c_row["start_rated_range_km"] is not None else c_row["start_ideal_range_km"]
         ce_range = c_row["end_rated_range_km"] if c_row["end_rated_range_km"] is not None else c_row["end_ideal_range_km"]
 
@@ -487,18 +520,19 @@ async def get_timeline(
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
+    station_rules = await load_active_charging_station_rules(db.pool)
     s_dt, e_dt = parse_period_bounds(period, start_date, end_date)
 
     items: List[Dict[str, Any]] = []
     if category is not None:
-        items.extend(await _fetch_drive_items(cid, s_dt, e_dt, category, eff, fences, saved_places))
+        items.extend(await _fetch_drive_items(cid, s_dt, e_dt, category, eff, fences, saved_places, station_rules))
     else:
         if type in ("all", "drive"):
-            items.extend(await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places))
+            items.extend(await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places, station_rules))
         if type in ("all", "charge"):
-            items.extend(await _fetch_charge_items(cid, s_dt, e_dt))
+            items.extend(await _fetch_charge_items(cid, s_dt, e_dt, station_rules))
         if type in ("all", "parking"):
-            items.extend(await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places))
+            items.extend(await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules))
 
     items.sort(key=lambda x: x["start_date"], reverse=True)
     total = len(items)
@@ -530,9 +564,10 @@ async def get_day_records(
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
+    station_rules = await load_active_charging_station_rules(db.pool)
 
-    drives = await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places)
-    parkings = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places)
+    drives = await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places, station_rules)
+    parkings = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules)
     items = sorted(drives + parkings, key=lambda x: x["start_date"], reverse=True)
     total_dist = round(sum(float(d["distance_km"]) for d in drives), 1)
     return {"date": date, "total_distance_km": total_dist, "items": items}
@@ -548,8 +583,9 @@ async def get_recent_parkings_for_fees(
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
+    station_rules = await load_active_charging_station_rules(db.pool)
     s_dt, e_dt = parse_period_bounds(period, None, None)
-    items = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places)
+    items = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules)
     completed = [p for p in items if not p["is_ongoing"]]
     completed.sort(key=lambda x: x["start_date"], reverse=True)
     return {"items": completed[:limit]}

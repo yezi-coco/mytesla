@@ -13,8 +13,10 @@ from app.services.geocoder import AddressResolver
 from app.services.repository import (
     get_car_efficiency,
     get_global_avg_price,
+    load_active_charging_station_rules,
     load_parking_geofences,
     load_saved_places,
+    match_charging_station_rule,
     match_parking_geofence,
     match_saved_place,
     to_utc_aware,
@@ -153,17 +155,24 @@ async def get_drive_detail(
     e_addr, e_full, e_need = await resolver.resolve(elat, elon, row["end_address"])
     saved_places = await load_saved_places(db.pool)
     fences = await load_parking_geofences(db.pool)
+    station_rules = await load_active_charging_station_rules(db.pool)
     if s_place := match_saved_place(slat, slon, saved_places):
         s_addr = str(s_place["name"])
         s_need = False
     elif s_fence := match_parking_geofence(slat, slon, fences):
         s_addr = str(s_fence["name"])
         s_need = False
+    elif s_station := match_charging_station_rule(slat, slon, station_rules):
+        s_addr = str(s_station["name"])
+        s_need = False
     if e_place := match_saved_place(elat, elon, saved_places):
         e_addr = str(e_place["name"])
         e_need = False
     elif e_fence := match_parking_geofence(elat, elon, fences):
         e_addr = str(e_fence["name"])
+        e_need = False
+    elif e_station := match_charging_station_rule(elat, elon, station_rules):
+        e_addr = str(e_station["name"])
         e_need = False
 
     return {
