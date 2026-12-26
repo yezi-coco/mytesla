@@ -155,6 +155,12 @@ BEGIN
         ON CONFLICT (key) DO NOTHING;
     END IF;
 END $$;
+
+DELETE FROM app_address_cache
+WHERE source = 'apple'
+  AND latitude BETWEEN 0.8293 AND 55.8271
+  AND longitude BETWEEN 72.004 AND 137.8347
+  AND short_name !~ '[\u4e00-\u9fff]';
 """
 
 

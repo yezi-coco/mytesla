@@ -25,7 +25,46 @@ struct RecentChargeSummary: Codable, Equatable {
     let maxPowerKw: Int?
     let energyAddedKwh: Double
     let address: String
+    let lat: Double?
+    let lon: Double?
+    let needsGeocode: Bool?
     let powerPoints: [Double]
+
+    init(
+        chargeId: Int,
+        startDate: String,
+        endDate: String?,
+        isOngoing: Bool,
+        durationMin: Double,
+        startSoc: Int?,
+        endSoc: Int?,
+        startRangeKm: Int?,
+        endRangeKm: Int?,
+        maxPowerKw: Int?,
+        energyAddedKwh: Double,
+        address: String,
+        lat: Double? = nil,
+        lon: Double? = nil,
+        needsGeocode: Bool? = nil,
+        powerPoints: [Double]
+    ) {
+        self.chargeId = chargeId
+        self.startDate = startDate
+        self.endDate = endDate
+        self.isOngoing = isOngoing
+        self.durationMin = durationMin
+        self.startSoc = startSoc
+        self.endSoc = endSoc
+        self.startRangeKm = startRangeKm
+        self.endRangeKm = endRangeKm
+        self.maxPowerKw = maxPowerKw
+        self.energyAddedKwh = energyAddedKwh
+        self.address = address
+        self.lat = lat
+        self.lon = lon
+        self.needsGeocode = needsGeocode
+        self.powerPoints = powerPoints
+    }
 
     enum CodingKeys: String, CodingKey {
         case chargeId = "charge_id"
@@ -40,6 +79,9 @@ struct RecentChargeSummary: Codable, Equatable {
         case maxPowerKw = "max_power_kw"
         case energyAddedKwh = "energy_added_kwh"
         case address
+        case lat
+        case lon
+        case needsGeocode = "needs_geocode"
         case powerPoints = "power_points"
     }
 }

@@ -109,7 +109,8 @@ final class RecordsViewModel: ObservableObject {
 
     private var currentPage: Int = 1
     private let pageSize: Int = 10
-    private var attemptedBackfillKeys: Set<String> = []
+    private var resolvedBackfillKeys: Set<String> = []
+    private var backfillAttempts: [String: Int] = [:]
 
     var hasActiveFilter: Bool {
         selectedType != .all || selectedPeriod != .last30d || useCustomDate || selectedCategory != nil
@@ -197,7 +198,7 @@ final class RecordsViewModel: ObservableObject {
 
         let start = Date()
         await Task { @MainActor in
-            await self.loadAll(api: api, allowBackfill: false, showInitialSpinner: false)
+            await self.loadAll(api: api, allowBackfill: true, showInitialSpinner: false)
         }.value
 
         let elapsed = Date().timeIntervalSince(start)
@@ -225,6 +226,9 @@ final class RecordsViewModel: ObservableObject {
             let newOnes = res.items.filter { !existing.contains($0.id) }
             if !newOnes.isEmpty {
                 items.append(contentsOf: newOnes)
+                if !api.isDemoMode {
+                    Task { await backfillMissingAddresses(api: api, targetItems: newOnes) }
+                }
             }
             hasMore = res.hasMore
             currentPage = nextPage
@@ -322,28 +326,43 @@ final class RecordsViewModel: ObservableObject {
         selectedCategory = nil
     }
 
-    private func backfillMissingAddresses(api: APIClient) async {
+    private func backfillMissingAddresses(api: APIClient, targetItems: [TimelineItem]? = nil) async {
         var coords: [(Double, Double)] = []
-        for item in items where item.needsGeocode == true {
+        if targetItems == nil {
+            if let drive = recentDrive, drive.needsGeocode {
+                if let lat = drive.startLat, let lon = drive.startLon { coords.append((lat, lon)) }
+                if let lat = drive.endLat, let lon = drive.endLon { coords.append((lat, lon)) }
+            }
+            if let charge = recentCharge, charge.needsGeocode == true {
+                if let lat = charge.lat, let lon = charge.lon { coords.append((lat, lon)) }
+            }
+        }
+        for item in (targetItems ?? items) where item.needsGeocode == true {
             if let lat = item.startLat, let lon = item.startLon { coords.append((lat, lon)) }
             if let lat = item.endLat, let lon = item.endLon { coords.append((lat, lon)) }
             if let lat = item.lat, let lon = item.lon { coords.append((lat, lon)) }
         }
+        var seen: Set<String> = []
         let freshCoords = coords.filter { lat, lon in
             let key = String(format: "%.4f,%.4f", lat, lon)
-            guard !attemptedBackfillKeys.contains(key) else { return false }
-            attemptedBackfillKeys.insert(key)
+            guard !seen.contains(key),
+                  !resolvedBackfillKeys.contains(key),
+                  (backfillAttempts[key] ?? 0) < 2 else { return false }
+            seen.insert(key)
             return true
         }
         guard !freshCoords.isEmpty else { return }
         var resolvedAny = false
-        for (lat, lon) in freshCoords.prefix(8) {
+        for (lat, lon) in freshCoords.prefix(12) {
+            let key = String(format: "%.4f,%.4f", lat, lon)
+            backfillAttempts[key, default: 0] += 1
             if await ReverseGeocoderService.shared.resolveAndCache(lat: lat, lon: lon, apiClient: api) != nil {
+                resolvedBackfillKeys.insert(key)
                 resolvedAny = true
             }
         }
         if resolvedAny {
-            await loadAll(api: api, allowBackfill: false)
+            await loadAll(api: api, allowBackfill: false, showInitialSpinner: false)
         }
     }
 }

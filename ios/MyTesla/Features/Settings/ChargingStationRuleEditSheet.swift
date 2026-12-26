@@ -1,5 +1,17 @@
 import SwiftUI
 
+private struct SlotScrollBounds: Equatable {
+    let minY: CGFloat
+    let maxY: CGFloat
+}
+
+private struct SlotScrollBoundsKey: PreferenceKey {
+    static let defaultValue = SlotScrollBounds(minY: 0, maxY: 0)
+    static func reduce(value: inout SlotScrollBounds, nextValue: () -> SlotScrollBounds) {
+        value = nextValue()
+    }
+}
+
 struct ChargingStationRuleEditSheet: View {
     let existing: ChargingStationRule?
     let prefillName: String?
@@ -13,11 +25,15 @@ struct ChargingStationRuleEditSheet: View {
 
     @State private var name: String = ""
     @State private var radiusM: Double = 200
+    @State private var showRadiusSlider: Bool = false
     @State private var slots: [ChargingTariffSlot] = []
     @State private var recalculateHistory: Bool = true
     @State private var isSaving: Bool = false
     @State private var showDeleteConfirm: Bool = false
     @State private var errorMessage: String?
+
+    @State private var showTopFade: Bool = false
+    @State private var showBottomFade: Bool = false
 
     private let paletteColors: [Color] = [
         AppTheme.teal,
@@ -45,140 +61,129 @@ struct ChargingStationRuleEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Station info card
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("充电站信息")
+            VStack(spacing: 0) {
+                // Pinned top tariff summary + clean section header
+                VStack(alignment: .leading, spacing: 10) {
+                    pinnedSummaryCard
+
+                    HStack(alignment: .center) {
+                        Text("时段明细")
                             .appFont(size: 13, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
-
-                        TextField("输入充电站名称", text: $name)
-                            .appFont(size: 15, weight: .medium)
-                            .padding(12)
-                            .background(AppTheme.metricBoxBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                        VStack(spacing: 4) {
-                            HStack {
-                                Text("匹配半径")
-                                    .appFont(size: 13.5, weight: .medium)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                                Spacer()
-                                Text("\(Int(radiusM.rounded())) 米")
-                                    .appFont(size: 13.5, weight: .bold, design: .rounded)
-                                    .foregroundStyle(AppTheme.teal)
-                            }
-                            Slider(value: $radiusM, in: 50...500, step: 10)
-                                .tint(AppTheme.teal)
-                        }
+                        Spacer()
+                        Text("共 \(slots.count) 段")
+                            .appFont(size: 12, weight: .medium, design: .rounded)
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .monospacedDigit()
                     }
-                    .appCard(padding: 14)
+                    .padding(.horizontal, 4)
+                }
+                .padding(.horizontal, AppTheme.pagePadding)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                .background(AppTheme.pageBackground)
+                .zIndex(2)
 
-                    // 24h visual tariff bar + presets
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("24 小时分时电价")
-                                .appFont(size: 15, weight: .bold)
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Spacer()
-                            if let est = estimatedSampleCost {
-                                Text(String(format: "试算 %.1f度 ≈ ¥%.2f", sampleEnergyKwh ?? 0, est))
-                                    .appFont(size: 11.5, weight: .semibold, design: .rounded)
-                                    .foregroundStyle(AppTheme.teal)
-                                    .monospacedDigit()
+                // Scrollable slot cards with dynamic frosted blur edge peeks
+                GeometryReader { containerGeo in
+                    ZStack {
+                        ScrollViewReader { proxy in
+                            ScrollView(showsIndicators: false) {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    ForEach(Array(slots.enumerated()), id: \.element.id) { idx, slot in
+                                        slotEditorRow(index: idx)
+                                            .id(slot.id)
+                                    }
+
+                                    addSlotDashedButton {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                            _ = addSlot()
+                                        }
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                                            withAnimation(.easeOut(duration: 0.25)) {
+                                                proxy.scrollTo("add-slot-footer", anchor: .bottom)
+                                            }
+                                        }
+                                    }
+                                    .id("add-slot-footer")
+
+                                    // Recalculate history toggle
+                                    Toggle(isOn: $recalculateHistory) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("回算该站历史充电费用")
+                                                .appFont(size: 14.5, weight: .medium)
+                                                .foregroundStyle(AppTheme.textPrimary)
+                                            Text("仅自动填充未手动修改过的历史记录")
+                                                .appFont(size: 11.5)
+                                                .foregroundStyle(AppTheme.textSecondary)
+                                        }
+                                    }
+                                    .tint(AppTheme.teal)
+                                    .appCard(padding: 14)
+
+                                    if let errorMessage {
+                                        Text(errorMessage)
+                                            .appFont(size: 12.5)
+                                            .foregroundStyle(AppTheme.red)
+                                            .padding(.horizontal, 4)
+                                    }
+
+                                    if existing != nil {
+                                        Button(role: .destructive) {
+                                            showDeleteConfirm = true
+                                        } label: {
+                                            Text("删除此充电站规则")
+                                                .appFont(size: 15, weight: .semibold)
+                                                .foregroundStyle(AppTheme.red)
+                                                .frame(maxWidth: .infinity)
+                                                .padding(.vertical, 13)
+                                                .background(Color.white)
+                                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        }
+                                        .buttonStyle(TactilePillButtonStyle())
+                                    }
+                                }
+                                .padding(.horizontal, AppTheme.pagePadding)
+                                .padding(.top, 6)
+                                .padding(.bottom, 28)
+                                .background(
+                                    GeometryReader { contentGeo in
+                                        Color.clear.preference(
+                                            key: SlotScrollBoundsKey.self,
+                                            value: SlotScrollBounds(
+                                                minY: contentGeo.frame(in: .named("slotScrollSpace")).minY,
+                                                maxY: contentGeo.frame(in: .named("slotScrollSpace")).maxY
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                            .coordinateSpace(name: "slotScrollSpace")
+                            .onPreferenceChange(SlotScrollBoundsKey.self) { bounds in
+                                let nextTop = bounds.minY < -4
+                                let nextBottom = bounds.maxY > containerGeo.size.height + 4
+                                if nextTop != showTopFade {
+                                    showTopFade = nextTop
+                                }
+                                if nextBottom != showBottomFade {
+                                    showBottomFade = nextBottom
+                                }
                             }
                         }
 
-                        // Color-coded 24h bar
-                        timelineBar24h
-
-                        // Quick templates
-                        HStack(spacing: 8) {
-                            templateChip("统一电价") {
-                                slots = [
-                                    ChargingTariffSlot(startMin: 0, endMin: 1440, energyPrice: 0.65, serviceFee: 0.25, label: "全天")
-                                ]
-                            }
-                            templateChip("峰谷两段") {
-                                slots = [
-                                    ChargingTariffSlot(startMin: 0, endMin: 480, energyPrice: 0.32, serviceFee: 0.15, label: "谷"),
-                                    ChargingTariffSlot(startMin: 480, endMin: 1320, energyPrice: 0.85, serviceFee: 0.20, label: "峰"),
-                                    ChargingTariffSlot(startMin: 1320, endMin: 1440, energyPrice: 0.32, serviceFee: 0.15, label: "谷")
-                                ]
-                            }
-                            templateChip("多时多段") {
-                                slots = [
-                                    ChargingTariffSlot(startMin: 0, endMin: 360, energyPrice: 0.35, serviceFee: 0.15, label: "时段 1"),
-                                    ChargingTariffSlot(startMin: 360, endMin: 720, energyPrice: 0.68, serviceFee: 0.20, label: "时段 2"),
-                                    ChargingTariffSlot(startMin: 720, endMin: 1080, energyPrice: 0.92, serviceFee: 0.20, label: "时段 3"),
-                                    ChargingTariffSlot(startMin: 1080, endMin: 1440, energyPrice: 0.68, serviceFee: 0.15, label: "时段 4")
-                                ]
-                            }
+                        // Soft progressive frosted blur edges when overflow exists
+                        VStack(spacing: 0) {
+                            edgeBlurFade(isTop: true)
+                                .opacity(showTopFade ? 1 : 0)
+                                .animation(.easeOut(duration: 0.18), value: showTopFade)
+                            Spacer(minLength: 0)
+                            edgeBlurFade(isTop: false)
+                                .opacity(showBottomFade ? 1 : 0)
+                                .animation(.easeOut(duration: 0.18), value: showBottomFade)
                         }
-                    }
-                    .appCard(padding: 14)
-
-                    // Editable slot cards
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("时段明细")
-                                .appFont(size: 13.5, weight: .semibold)
-                                .foregroundStyle(AppTheme.textSecondary)
-                            Spacer()
-                            Button {
-                                addSlot()
-                            } label: {
-                                Label("添加时段", systemImage: "plus.circle.fill")
-                                    .appFont(size: 13, weight: .semibold)
-                                    .foregroundStyle(AppTheme.teal)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 4)
-
-                        ForEach(Array(slots.enumerated()), id: \.element.id) { idx, _ in
-                            slotEditorRow(index: idx)
-                        }
-                    }
-
-                    // Recalculate history toggle
-                    Toggle(isOn: $recalculateHistory) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("回算该站历史充电费用")
-                                .appFont(size: 14.5, weight: .medium)
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Text("仅自动填充未手动修改过的历史记录")
-                                .appFont(size: 11.5)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-                    }
-                    .tint(AppTheme.teal)
-                    .appCard(padding: 14)
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .appFont(size: 12.5)
-                            .foregroundStyle(AppTheme.red)
-                            .padding(.horizontal, 4)
-                    }
-
-                    if existing != nil {
-                        Button(role: .destructive) {
-                            showDeleteConfirm = true
-                        } label: {
-                            Text("删除此充电站规则")
-                                .appFont(size: 15, weight: .semibold)
-                                .foregroundStyle(AppTheme.red)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 13)
-                                .background(Color.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        }
+                        .allowsHitTesting(false)
                     }
                 }
-                .padding(AppTheme.pagePadding)
-                .padding(.bottom, 30)
             }
             .background(AppTheme.pageBackground.ignoresSafeArea())
             .navigationTitle(existing == nil ? "设置充电站电价" : "编辑充电站电价")
@@ -209,9 +214,11 @@ struct ChargingStationRuleEditSheet: View {
                 name = existing.name
                 radiusM = Double(existing.radiusM)
                 slots = existing.slots
+                showRadiusSlider = false
             } else {
                 name = prefillName ?? ""
                 radiusM = 200
+                showRadiusSlider = false
                 slots = [
                     ChargingTariffSlot(startMin: 0, endMin: 480, energyPrice: 0.32, serviceFee: 0.15, label: "谷"),
                     ChargingTariffSlot(startMin: 480, endMin: 1320, energyPrice: 0.85, serviceFee: 0.20, label: "峰"),
@@ -221,24 +228,176 @@ struct ChargingStationRuleEditSheet: View {
         }
     }
 
+    private var pinnedSummaryCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                TextField("输入充电站名称", text: $name)
+                    .appFont(size: 14.5, weight: .semibold)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6.5)
+                    .background(AppTheme.metricBoxBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                Button {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                        showRadiusSlider.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("半径 \(Int(radiusM.rounded()))m")
+                            .appFont(size: 11.5, weight: .semibold, design: .rounded)
+                            .monospacedDigit()
+                        Image(systemName: showRadiusSlider ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundStyle(AppTheme.teal)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6.5)
+                    .background(AppTheme.teal.opacity(0.11))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(TactilePillButtonStyle())
+            }
+
+            if showRadiusSlider {
+                VStack(spacing: 2) {
+                    Slider(value: $radiusM, in: 50...500, step: 10)
+                        .tint(AppTheme.teal)
+                    HStack {
+                        Text("匹配半径")
+                            .appFont(size: 10.5)
+                            .foregroundStyle(AppTheme.textTertiary)
+                        Spacer()
+                        Text("50m ~ 500m")
+                            .appFont(size: 10.5)
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .monospacedDigit()
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            HStack {
+                Text("24 小时分时电价")
+                    .appFont(size: 12.5, weight: .semibold)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Spacer()
+                if let est = estimatedSampleCost {
+                    Text(String(format: "试算 %.1f度 ≈ ¥%.2f", sampleEnergyKwh ?? 0, est))
+                        .appFont(size: 11, weight: .semibold, design: .rounded)
+                        .foregroundStyle(AppTheme.teal)
+                        .monospacedDigit()
+                }
+            }
+
+            timelineBar24h
+
+            HStack(spacing: 8) {
+                templateChip("统一电价") {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                        slots = [
+                            ChargingTariffSlot(startMin: 0, endMin: 1440, energyPrice: 0.65, serviceFee: 0.25, label: "全天")
+                        ]
+                    }
+                }
+                templateChip("峰谷两段") {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                        slots = [
+                            ChargingTariffSlot(startMin: 0, endMin: 480, energyPrice: 0.32, serviceFee: 0.15, label: "谷"),
+                            ChargingTariffSlot(startMin: 480, endMin: 1320, energyPrice: 0.85, serviceFee: 0.20, label: "峰"),
+                            ChargingTariffSlot(startMin: 1320, endMin: 1440, energyPrice: 0.32, serviceFee: 0.15, label: "谷")
+                        ]
+                    }
+                }
+                templateChip("多时多段") {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                        slots = [
+                            ChargingTariffSlot(startMin: 0, endMin: 360, energyPrice: 0.35, serviceFee: 0.15, label: "时段 1"),
+                            ChargingTariffSlot(startMin: 360, endMin: 720, energyPrice: 0.68, serviceFee: 0.20, label: "时段 2"),
+                            ChargingTariffSlot(startMin: 720, endMin: 1080, energyPrice: 0.92, serviceFee: 0.20, label: "时段 3"),
+                            ChargingTariffSlot(startMin: 1080, endMin: 1440, energyPrice: 0.68, serviceFee: 0.15, label: "时段 4")
+                        ]
+                    }
+                }
+            }
+        }
+        .appCard(padding: 13)
+    }
+
+    private func addSlotDashedButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 15.5, weight: .semibold))
+                Text("添加时段")
+                    .appFont(size: 14.5, weight: .semibold)
+            }
+            .foregroundStyle(AppTheme.teal)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(AppTheme.teal.opacity(0.065))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(
+                        AppTheme.teal.opacity(0.46),
+                        style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
+                    )
+            )
+        }
+        .buttonStyle(TactilePillButtonStyle())
+    }
+
+    private func edgeBlurFade(isTop: Bool) -> some View {
+        let height: CGFloat = isTop ? 46 : 52
+        return ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0.0),
+                            .init(color: .black.opacity(0.72), location: 0.42),
+                            .init(color: .clear, location: 1.0)
+                        ],
+                        startPoint: isTop ? .top : .bottom,
+                        endPoint: isTop ? .bottom : .top
+                    )
+                )
+            LinearGradient(
+                stops: [
+                    .init(color: AppTheme.pageBackground.opacity(0.94), location: 0.0),
+                    .init(color: AppTheme.pageBackground.opacity(0.55), location: 0.46),
+                    .init(color: AppTheme.pageBackground.opacity(0.0), location: 1.0)
+                ],
+                startPoint: isTop ? .top : .bottom,
+                endPoint: isTop ? .bottom : .top
+            )
+        }
+        .frame(height: height)
+    }
+
     private var timelineBar24h: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 4) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 8)
+                    RoundedRectangle(cornerRadius: 7)
                         .fill(Color(hex: 0xE2E8F0))
                     ForEach(Array(slots.enumerated()), id: \.element.id) { idx, slot in
                         let startFrac = CGFloat(max(0, min(1440, slot.startMin))) / 1440.0
                         let endFrac = CGFloat(max(0, min(1440, slot.endMin))) / 1440.0
                         let widthFrac = endFrac > startFrac ? (endFrac - startFrac) : 0.05
-                        RoundedRectangle(cornerRadius: 5)
+                        RoundedRectangle(cornerRadius: 4.5)
                             .fill(colorForSlot(index: idx, price: slot.unitPrice))
                             .frame(width: max(6, geo.size.width * widthFrac - 2))
                             .offset(x: geo.size.width * startFrac + 1)
                     }
                 }
             }
-            .frame(height: 22)
+            .frame(height: 18)
 
             HStack {
                 Text("00:00")
@@ -251,7 +410,7 @@ struct ChargingStationRuleEditSheet: View {
                 Spacer()
                 Text("24:00")
             }
-            .appFont(size: 10, weight: .medium)
+            .appFont(size: 9.5, weight: .medium)
             .foregroundStyle(AppTheme.textTertiary)
             .monospacedDigit()
         }
@@ -267,10 +426,10 @@ struct ChargingStationRuleEditSheet: View {
     private func templateChip(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .appFont(size: 12.5, weight: .semibold)
+                .appFont(size: 12, weight: .semibold)
                 .foregroundStyle(AppTheme.teal)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .padding(.vertical, 6.5)
                 .background(AppTheme.teal.opacity(0.11))
                 .clipShape(Capsule())
         }
@@ -279,11 +438,11 @@ struct ChargingStationRuleEditSheet: View {
 
     private func slotEditorRow(index: Int) -> some View {
         let slot = slots[index]
-        return VStack(spacing: 10) {
+        return VStack(spacing: 9) {
             HStack {
                 Circle()
                     .fill(colorForSlot(index: index, price: slot.unitPrice))
-                    .frame(width: 9, height: 9)
+                    .frame(width: 8.5, height: 8.5)
                 TextField("时段标签", text: $slots[index].label)
                     .appFont(size: 13.5, weight: .semibold)
                     .frame(maxWidth: 88)
@@ -294,7 +453,9 @@ struct ChargingStationRuleEditSheet: View {
                     .monospacedDigit()
                 if slots.count > 1 {
                     Button {
-                        slots.remove(at: index)
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            _ = slots.remove(at: index)
+                        }
                     } label: {
                         Image(systemName: "trash")
                             .font(.system(size: 13))
@@ -332,7 +493,7 @@ struct ChargingStationRuleEditSheet: View {
                 priceField(label: "服务费", value: $slots[index].serviceFee)
             }
         }
-        .appCard(padding: 13)
+        .appCard(padding: 12)
     }
 
     private func timeBadge(title: String, value: String) -> some View {
@@ -346,7 +507,7 @@ struct ChargingStationRuleEditSheet: View {
                 .foregroundStyle(AppTheme.textPrimary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6.5)
         .background(AppTheme.metricBoxBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
@@ -368,7 +529,7 @@ struct ChargingStationRuleEditSheet: View {
                 .frame(width: 58)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6.5)
         .background(AppTheme.metricBoxBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
@@ -379,11 +540,20 @@ struct ChargingStationRuleEditSheet: View {
         return (kwh * avg * 100).rounded() / 100
     }
 
-    private func addSlot() {
+    @discardableResult
+    private func addSlot() -> UUID {
         let lastEnd = slots.last?.endMin ?? 0
         let newStart = min(1380, lastEnd == 1440 ? 0 : lastEnd)
         let newEnd = min(1440, newStart + 120)
-        slots.append(ChargingTariffSlot(startMin: newStart, endMin: newEnd, energyPrice: 0.65, serviceFee: 0.15, label: "时段 \(slots.count + 1)"))
+        let newSlot = ChargingTariffSlot(
+            startMin: newStart,
+            endMin: newEnd,
+            energyPrice: 0.65,
+            serviceFee: 0.15,
+            label: "时段 \(slots.count + 1)"
+        )
+        slots.append(newSlot)
+        return newSlot.id
     }
 
     private func save() async {
