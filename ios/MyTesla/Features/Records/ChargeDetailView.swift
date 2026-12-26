@@ -661,9 +661,9 @@ struct ChargeDetailView: View {
         .appCard(padding: 16)
     }
 
-    // MARK: - Analysis Card (Scheme A: Power + SoC/Heating, NO axis toggle)
+    // MARK: - Analysis Card (Power + Battery Heating Intervals, SoC curve removed)
     private func hasChartData(_ d: ChargeDetail) -> Bool {
-        !d.series.power.isEmpty || !d.series.battery.isEmpty
+        !d.series.power.isEmpty
     }
 
     private func normalizedPoints(_ points: [ChargeSeriesPoint], startISO: String) -> [ChargeChartPoint] {
@@ -686,9 +686,8 @@ struct ChargeDetailView: View {
 
     private func analysisCard(_ d: ChargeDetail) -> some View {
         let powerPts = normalizedPoints(d.series.power, startISO: d.startDate)
-        let battPts = normalizedPoints(d.series.battery, startISO: d.startDate)
-        let minOffset = min(powerPts.first?.t ?? 0, battPts.first?.t ?? 0)
-        let maxOffsetFromPts = max(powerPts.last?.t ?? 0, battPts.last?.t ?? 0)
+        let minOffset = powerPts.first?.t ?? 0
+        let maxOffsetFromPts = powerPts.last?.t ?? 0
         let durationSec = Int(max(0, d.durationMin * 60.0).rounded())
         let totalSpan = max(1, max(maxOffsetFromPts - minOffset, durationSec))
 
@@ -698,15 +697,7 @@ struct ChargeDetailView: View {
                 .foregroundStyle(AppTheme.textPrimary)
 
             if !powerPts.isEmpty {
-                powerChartSection(d, points: powerPts, xDomain: minOffset...(minOffset + totalSpan))
-            }
-
-            if !powerPts.isEmpty && !battPts.isEmpty {
-                Divider()
-            }
-
-            if !battPts.isEmpty {
-                batteryChartSection(d, points: battPts, minOffset: minOffset, totalSpan: totalSpan)
+                powerChartSection(d, points: powerPts, minOffset: minOffset, totalSpan: totalSpan)
             }
 
             // Shared 3-point bottom time axis
@@ -715,8 +706,13 @@ struct ChargeDetailView: View {
         .appCard(padding: 16)
     }
 
-    private func powerChartSection(_ d: ChargeDetail, points: [ChargeChartPoint], xDomain: ClosedRange<Int>) -> some View {
+    private func powerChartSection(_ d: ChargeDetail, points: [ChargeChartPoint], minOffset: Int, totalSpan: Int) -> some View {
         let sel = nearestPoint(in: points, to: selectedChartOffset)
+        let segments = d.heaterSegments ?? []
+        let maxPowerVal = max(1.0, points.map(\.v).max() ?? d.maxPowerKw ?? 1.0)
+        let yCeil = maxPowerVal * 1.08
+        let xDomain = minOffset...(minOffset + totalSpan)
+
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 HStack(spacing: 6) {
@@ -757,6 +753,27 @@ struct ChargeDetailView: View {
             }
 
             Chart {
+                // Subtle warm orange battery heating spans behind power curve
+                ForEach(segments) { seg in
+                    let sx = minOffset + Int((seg.startRatio * Double(totalSpan)).rounded())
+                    let ex = minOffset + Int((seg.endRatio * Double(totalSpan)).rounded())
+                    if ex > sx {
+                        RectangleMark(
+                            xStart: .value("加热开始", sx),
+                            xEnd: .value("加热结束", ex),
+                            yStart: .value("下限", 0.0),
+                            yEnd: .value("上限", yCeil * 0.42)
+                        )
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color(hex: 0xF97316).opacity(0.0), Color(hex: 0xF97316).opacity(0.18)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                }
+
                 ForEach(points) { pt in
                     AreaMark(x: .value("时间", pt.t), y: .value("功率", pt.v))
                         .foregroundStyle(
@@ -790,101 +807,11 @@ struct ChargeDetailView: View {
                 }
             }
             .chartXScale(domain: xDomain)
+            .chartYScale(domain: 0...yCeil)
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartXSelection(value: $selectedChartOffset)
-            .frame(height: 118)
-        }
-    }
-
-    private func batteryChartSection(_ d: ChargeDetail, points: [ChargeChartPoint], minOffset: Int, totalSpan: Int) -> some View {
-        let sel = nearestPoint(in: points, to: selectedChartOffset)
-        let sSoc = d.startBatteryLevel.map { "\($0)%" } ?? "--"
-        let eSoc = d.endBatteryLevel.map { "\($0)%" } ?? "--"
-        let minV = points.map(\.v).min() ?? 0
-        let maxV = points.map(\.v).max() ?? 100
-        let yFloor = max(0.0, minV - 5.0)
-        let yCeil = min(100.0, maxV + 5.0)
-        let segments = d.heaterSegments ?? []
-
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(AppTheme.teal)
-                        .frame(width: 3, height: 13)
-                    Text("电量")
-                        .appFont(size: 13.5, weight: .semibold)
-                        .foregroundStyle(AppTheme.textPrimary)
-                }
-                Spacer()
-                Text("\(sSoc) → \(eSoc)")
-                    .appFont(size: 12, weight: .bold, design: .rounded)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .monospacedDigit()
-            }
-
-            Chart {
-                // Subtle warm orange heating spans inside the plot area
-                ForEach(segments) { seg in
-                    let sx = minOffset + Int((seg.startRatio * Double(totalSpan)).rounded())
-                    let ex = minOffset + Int((seg.endRatio * Double(totalSpan)).rounded())
-                    if ex > sx {
-                        RectangleMark(
-                            xStart: .value("加热开始", sx),
-                            xEnd: .value("加热结束", ex),
-                            yStart: .value("下限", yFloor),
-                            yEnd: .value("上限", yFloor + (yCeil - yFloor) * 0.38)
-                        )
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Color(hex: 0xF97316).opacity(0.0), Color(hex: 0xF97316).opacity(0.16)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    }
-                }
-
-                ForEach(points) { pt in
-                    AreaMark(x: .value("时间", pt.t), yStart: .value("下限", yFloor), yEnd: .value("电量", pt.v))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [AppTheme.teal.opacity(0.22), AppTheme.teal.opacity(0.02)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    LineMark(x: .value("时间", pt.t), y: .value("电量", pt.v))
-                        .foregroundStyle(AppTheme.teal)
-                        .lineStyle(StrokeStyle(lineWidth: 2.3, lineCap: .round))
-                }
-
-                if let sel {
-                    RuleMark(x: .value("选中", sel.t))
-                        .foregroundStyle(AppTheme.teal.opacity(0.55))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                        .annotation(position: .top, spacing: 6, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                            tooltipPill(
-                                time: formattedPointTime(sel, startISO: d.startDate),
-                                value: "\(Int(sel.v.rounded()))%",
-                                accent: AppTheme.teal
-                            )
-                        }
-                    PointMark(x: .value("选中", sel.t), y: .value("选中值", sel.v))
-                        .foregroundStyle(AppTheme.teal)
-                        .symbolSize(55)
-                    PointMark(x: .value("选中", sel.t), y: .value("选中值", sel.v))
-                        .foregroundStyle(.white)
-                        .symbolSize(16)
-                }
-            }
-            .chartXScale(domain: minOffset...(minOffset + totalSpan))
-            .chartYScale(domain: yFloor...max(yFloor + 1.0, yCeil))
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartXSelection(value: $selectedChartOffset)
-            .frame(height: 118)
+            .frame(height: 136)
 
             // Horizontal battery heating interval bar directly under plot baseline
             if !segments.isEmpty {
