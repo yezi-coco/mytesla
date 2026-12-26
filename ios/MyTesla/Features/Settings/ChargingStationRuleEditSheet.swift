@@ -12,6 +12,60 @@ private struct SlotScrollBoundsKey: PreferenceKey {
     }
 }
 
+private struct SlotScrollEdgeState: Equatable {
+    let showTop: Bool
+    let showBottom: Bool
+}
+
+private struct SlotScrollBoundsReporter: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+        } else {
+            content.background(
+                GeometryReader { contentGeo in
+                    Color.clear.preference(
+                        key: SlotScrollBoundsKey.self,
+                        value: SlotScrollBounds(
+                            minY: contentGeo.frame(in: .named("slotScrollSpace")).minY,
+                            maxY: contentGeo.frame(in: .named("slotScrollSpace")).maxY
+                        )
+                    )
+                }
+            )
+        }
+    }
+}
+
+private struct SlotScrollEdgeTracker: ViewModifier {
+    let containerHeight: CGFloat
+    @Binding var showTopFade: Bool
+    @Binding var showBottomFade: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: SlotScrollEdgeState.self) { geo in
+                    let showTop = geo.visibleRect.minY > 6
+                    let showBottom = geo.contentSize.height > geo.visibleRect.height + 6
+                        && geo.visibleRect.maxY < geo.contentSize.height - 6
+                    return SlotScrollEdgeState(showTop: showTop, showBottom: showBottom)
+                } action: { _, newState in
+                    if newState.showTop != showTopFade { showTopFade = newState.showTop }
+                    if newState.showBottom != showBottomFade { showBottomFade = newState.showBottom }
+                }
+        } else {
+            content
+                .onPreferenceChange(SlotScrollBoundsKey.self) { bounds in
+                    let nextTop = bounds.minY < -4
+                    let nextBottom = bounds.maxY > containerHeight + 4
+                    if nextTop != showTopFade { showTopFade = nextTop }
+                    if nextBottom != showBottomFade { showBottomFade = nextBottom }
+                }
+        }
+    }
+}
+
 struct ChargingStationRuleEditSheet: View {
     let existing: ChargingStationRule?
     let prefillName: String?
@@ -110,28 +164,15 @@ struct ChargingStationRuleEditSheet: View {
                                 .padding(.horizontal, AppTheme.pagePadding)
                                 .padding(.top, 6)
                                 .padding(.bottom, 14)
-                                .background(
-                                    GeometryReader { contentGeo in
-                                        Color.clear.preference(
-                                            key: SlotScrollBoundsKey.self,
-                                            value: SlotScrollBounds(
-                                                minY: contentGeo.frame(in: .named("slotScrollSpace")).minY,
-                                                maxY: contentGeo.frame(in: .named("slotScrollSpace")).maxY
-                                            )
-                                        )
-                                    }
+                                .modifier(SlotScrollBoundsReporter())
+                            }
+                            .modifier(
+                                SlotScrollEdgeTracker(
+                                    containerHeight: containerGeo.size.height,
+                                    showTopFade: $showTopFade,
+                                    showBottomFade: $showBottomFade
                                 )
-                            }
-                            .onPreferenceChange(SlotScrollBoundsKey.self) { bounds in
-                                let nextTop = bounds.minY < -4
-                                let nextBottom = bounds.maxY > containerGeo.size.height + 4
-                                if nextTop != showTopFade {
-                                    showTopFade = nextTop
-                                }
-                                if nextBottom != showBottomFade {
-                                    showBottomFade = nextBottom
-                                }
-                            }
+                            )
                         }
 
                         // Soft progressive frosted blur edges when overflow exists
@@ -364,15 +405,15 @@ struct ChargingStationRuleEditSheet: View {
     }
 
     private func edgeBlurFade(isTop: Bool) -> some View {
-        let height: CGFloat = isTop ? 44 : 48
+        let height: CGFloat = 52
         return ZStack {
             Rectangle()
-                .fill(.thinMaterial)
+                .fill(.ultraThinMaterial)
                 .mask(
                     LinearGradient(
                         stops: [
                             .init(color: .black, location: 0.0),
-                            .init(color: .black.opacity(0.78), location: 0.45),
+                            .init(color: .black.opacity(0.85), location: 0.42),
                             .init(color: .clear, location: 1.0)
                         ],
                         startPoint: isTop ? .top : .bottom,
@@ -381,8 +422,9 @@ struct ChargingStationRuleEditSheet: View {
                 )
             LinearGradient(
                 stops: [
-                    .init(color: AppTheme.pageBackground.opacity(0.90), location: 0.0),
-                    .init(color: AppTheme.pageBackground.opacity(0.42), location: 0.50),
+                    .init(color: AppTheme.pageBackground, location: 0.0),
+                    .init(color: AppTheme.pageBackground.opacity(0.76), location: 0.36),
+                    .init(color: AppTheme.pageBackground.opacity(0.28), location: 0.72),
                     .init(color: AppTheme.pageBackground.opacity(0.0), location: 1.0)
                 ],
                 startPoint: isTop ? .top : .bottom,
