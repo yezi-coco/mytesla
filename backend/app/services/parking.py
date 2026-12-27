@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+from zoneinfo import ZoneInfo
 
 
 def to_utc_aware(dt: Optional[datetime]) -> Optional[datetime]:
@@ -272,3 +273,46 @@ def compute_climate_minutes(positions: Sequence[Any], max_gap_sec: float = 300.0
         if prev.is_climate_on:
             active_sec += dt
     return int(round(active_sec / 60.0))
+
+
+def compute_period_bounds(
+    period: Optional[str],
+    start_date: Optional[str],
+    end_date: Optional[str],
+    tz: ZoneInfo,
+    now_local: Optional[datetime] = None,
+) -> Tuple[Optional[datetime], Optional[datetime]]:
+    """Parse period shortcuts ('today','7d','30d','week'/'this_week','month'/'this_month','year'/'this_year','all') into UTC bounds."""
+    ref = now_local.astimezone(tz) if now_local is not None else datetime.now(tz)
+
+    if start_date or end_date:
+        if start_date:
+            parsed_s = datetime.fromisoformat(start_date)
+            s_dt = (parsed_s.replace(tzinfo=tz) if parsed_s.tzinfo is None else parsed_s).astimezone(timezone.utc)
+        else:
+            s_dt = None
+        if end_date:
+            parsed_e = datetime.fromisoformat(end_date)
+            if len(end_date) == 10:
+                parsed_e = parsed_e.replace(hour=23, minute=59, second=59)
+            e_dt = (parsed_e.replace(tzinfo=tz) if parsed_e.tzinfo is None else parsed_e).astimezone(timezone.utc)
+        else:
+            e_dt = None
+        return s_dt, e_dt
+
+    p = (period or "30d").lower()
+    if p == "all":
+        return None, None
+    if p == "today":
+        s_local = ref.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif p == "7d":
+        s_local = (ref - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    elif p in ("week", "this_week"):
+        s_local = (ref - timedelta(days=ref.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    elif p in ("month", "this_month"):
+        s_local = ref.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    elif p in ("year", "this_year"):
+        s_local = ref.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:  # default 30d
+        s_local = (ref - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return s_local.astimezone(timezone.utc), ref.astimezone(timezone.utc)

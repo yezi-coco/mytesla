@@ -15,32 +15,11 @@ struct StatsDateFilterSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text("日期范围")
-                            .appFont(size: 13.5, weight: .semibold)
-                            .foregroundStyle(AppTheme.textSecondary)
-                        Spacer()
-                        HStack(spacing: 0) {
-                            Button {
-                                draftUseCustom = false
-                                draftPeriod = draftPeriod.shifted(by: -1)
-                            } label: {
-                                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold)).frame(width: 28, height: 24)
-                            }
-                            Divider().frame(height: 14)
-                            Button {
-                                draftUseCustom = false
-                                draftPeriod = draftPeriod.shifted(by: 1)
-                            } label: {
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).frame(width: 28, height: 24)
-                            }
-                        }
-                        .foregroundStyle(AppTheme.blue)
-                        .background(AppTheme.metricBoxBackground)
-                        .clipShape(Capsule())
-                    }
+                    Text("日期范围")
+                        .appFont(size: 13.5, weight: .semibold)
+                        .foregroundStyle(AppTheme.textSecondary)
 
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                         ForEach(DatePeriodPreset.allCases) { preset in
                             let active = !draftUseCustom && draftPeriod == preset
                             Button {
@@ -58,7 +37,7 @@ struct StatsDateFilterSheet: View {
                                 .background(active ? AppTheme.blue : AppTheme.metricBoxBackground)
                                 .clipShape(Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactilePillButtonStyle())
                         }
                     }
 
