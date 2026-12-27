@@ -106,11 +106,13 @@ final class StatsViewModel: ObservableObject {
         return selectedPeriod.title
     }
 
-    func loadSummary(api: APIClient, showInitialSpinner: Bool = true) async {
+    @discardableResult
+    func loadSummary(api: APIClient, showInitialSpinner: Bool = true) async -> Bool {
         if showInitialSpinner || summary == nil {
             isLoading = true
         }
         errorMessage = nil
+        var succeeded = false
         if !api.isDemoMode && summary == nil {
             if let cached: StatsSummaryResponse = await LocalDiskCache.shared.load(StatsSummaryResponse.self, key: "stats_30d") {
                 summary = cached
@@ -123,6 +125,7 @@ final class StatsViewModel: ObservableObject {
                 endDate: useCustomDate ? Formatters.formatYMD(customEndDate) : nil
             )
             summary = res
+            succeeded = true
             if !api.isDemoMode && !useCustomDate && selectedPeriod == .last30d {
                 await LocalDiskCache.shared.save(res, key: "stats_30d")
             }
@@ -130,24 +133,20 @@ final class StatsViewModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+        return succeeded
     }
 
-    /// Cancellation-safe pull-to-refresh matching RecordsViewModel.
-    func refresh(api: APIClient) async {
-        guard !isRefreshing else { return }
+    /// Cancellation-safe pull-to-refresh returning an explicit outcome for the docked banner.
+    func refresh(api: APIClient) async -> RefreshOutcome {
+        guard !isRefreshing else { return .success("正在刷新") }
         isRefreshing = true
         defer { isRefreshing = false }
 
-        let start = Date()
-        await Task { @MainActor in
+        let ok = await Task { @MainActor in
             await self.loadSummary(api: api, showInitialSpinner: false)
         }.value
 
-        let elapsed = Date().timeIntervalSince(start)
-        if elapsed < 0.35 {
-            let remainingNs = UInt64((0.35 - elapsed) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: remainingNs)
-        }
+        return ok ? .success("统计已更新 · 刚刚") : .failure("刷新失败 · 点此重试")
     }
 
     func loadRecentMonths(api: APIClient, count: Int = 6, force: Bool = false) async {

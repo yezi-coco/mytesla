@@ -17,34 +17,14 @@ struct StatsContainerView: View {
                     .animation(.easeInOut(duration: 0.2), value: vm.mode)
 
                 if vm.mode == .summary {
-                    ScrollView {
-                        VStack(spacing: 12) {
-                            if vm.isRefreshing {
-                                HStack(spacing: 8) {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                    Text("正在刷新统计...")
-                                        .appFont(size: 12.5, weight: .medium)
-                                        .foregroundStyle(AppTheme.textSecondary)
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(Color.white.opacity(0.95))
-                                .clipShape(Capsule())
-                                .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-
-                            StatsSummaryView(vm: vm)
-                        }
-                        .animation(.snappy(duration: 0.22), value: vm.isRefreshing)
-                        .padding(.horizontal, AppTheme.pagePadding)
-                        .padding(.bottom, AppTheme.scrollBottomInset)
-                    }
-                    .contentMargins(.top, 54, for: .scrollContent)
-                    .contentMargins(.top, 54, for: .scrollIndicators)
-                    .refreshable {
-                        await vm.refresh(api: appState.apiClient)
+                    PullToRefreshScrollView(
+                        topMargin: 54,
+                        loadingText: "正在刷新统计...",
+                        onRefresh: { await vm.refresh(api: appState.apiClient) }
+                    ) {
+                        StatsSummaryView(vm: vm)
+                            .padding(.horizontal, AppTheme.pagePadding)
+                            .padding(.bottom, AppTheme.scrollBottomInset)
                     }
                     .transition(.opacity.combined(with: .move(edge: .leading)))
                 } else {
