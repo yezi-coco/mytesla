@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
+logger = logging.getLogger(__name__)
 
 from app.auth import verify_bearer_token
 from app.config import settings
@@ -162,12 +165,13 @@ async def create_geofence(request: Request, payload: GeofencePayload) -> Geofenc
         payload.monthly_fee,
     )
     if getattr(request.app.state, "sweeper", None) is not None:
-        asyncio.create_task(
-            request.app.state.sweeper.sweep_parking_geofences_window(
+        try:
+            await request.app.state.sweeper.sweep_parking_geofences_window(
                 lookback_days=30,
                 reset_geofence_id=int(r["id"]),
             )
-        )
+        except Exception as exc:
+            logger.warning("Geofence %s recalculation failed: %s", r["id"], exc)
     return GeofenceItem(
         id=int(r["id"]),
         name=r["name"],
@@ -213,12 +217,13 @@ async def update_geofence(request: Request, geofence_id: int, payload: GeofenceP
     if not r:
         raise HTTPException(status_code=404, detail="Geofence not found")
     if getattr(request.app.state, "sweeper", None) is not None:
-        asyncio.create_task(
-            request.app.state.sweeper.sweep_parking_geofences_window(
+        try:
+            await request.app.state.sweeper.sweep_parking_geofences_window(
                 lookback_days=30,
                 reset_geofence_id=int(r["id"]),
             )
-        )
+        except Exception as exc:
+            logger.warning("Geofence %s recalculation failed: %s", r["id"], exc)
     return GeofenceItem(
         id=int(r["id"]),
         name=r["name"],
