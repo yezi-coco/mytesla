@@ -85,7 +85,7 @@ final class MockDataProvider {
                 durationMin: 528, isOngoing: false, needsGeocode: false,
                 driveId: nil, distanceKm: nil, efficiencyWhKm: nil,
                 startAddress: nil, endAddress: nil, startLat: nil, startLon: nil, endLat: nil, endLon: nil, category: nil,
-                address: "陆家嘴金融城, 上海市", lat: 31.2397, lon: 121.4998, socDelta: -1,
+                address: "张江科技园", lat: 31.2397, lon: 121.4998, socDelta: -1,
                 parkingKey: p0Key, rangeLossKm: 4.2, energyLossKwh: 0.57, feeAmount: 0, isManualFee: false, geofenceId: 2,
                 chargeId: nil, energyAddedKwh: nil, rangeAddedKm: nil, cost: nil
             ),
@@ -95,7 +95,7 @@ final class MockDataProvider {
                 startDate: iso.string(from: d1Start), endDate: iso.string(from: d1End),
                 durationMin: 47, isOngoing: false, needsGeocode: false,
                 driveId: 102, distanceKm: 32.8, efficiencyWhKm: 168,
-                startAddress: "世纪公园, 上海市", endAddress: "陆家嘴金融城, 上海市",
+                startAddress: "世纪公园", endAddress: "平江路, 苏州市",
                 startLat: 31.2156, startLon: 121.5533, endLat: 31.2397, endLon: 121.4998, category: "commute",
                 address: nil, lat: nil, lon: nil, socDelta: -10,
                 parkingKey: nil, rangeLossKm: nil, energyLossKwh: nil, feeAmount: nil, isManualFee: nil, geofenceId: nil,
@@ -141,7 +141,7 @@ final class MockDataProvider {
                 startDate: iso.string(from: d3Start), endDate: iso.string(from: d3End),
                 durationMin: 50, isOngoing: false, needsGeocode: false,
                 driveId: 104, distanceKm: 33.1, efficiencyWhKm: 165,
-                startAddress: "世纪公园, 上海市", endAddress: "陆家嘴金融城, 上海市",
+                startAddress: "世纪公园", endAddress: "平江路, 苏州市",
                 startLat: 31.2156, startLon: 121.5533, endLat: 31.2397, endLon: 121.4998, category: "personal",
                 address: nil, lat: nil, lon: nil, socDelta: -10,
                 parkingKey: nil, rangeLossKm: nil, energyLossKwh: nil, feeAmount: nil, isManualFee: nil, geofenceId: nil,
@@ -183,7 +183,7 @@ final class MockDataProvider {
                     durationMin: 530, isOngoing: false, needsGeocode: false,
                     driveId: nil, distanceKm: nil, efficiencyWhKm: nil,
                     startAddress: nil, endAddress: nil, startLat: nil, startLon: nil, endLat: nil, endLon: nil, category: nil,
-                    address: "陆家嘴金融城, 上海市", lat: 31.2397, lon: 121.4998, socDelta: -1,
+                    address: "张江科技园", lat: 31.2397, lon: 121.4998, socDelta: -1,
                     parkingKey: pkKey, rangeLossKm: 2.8, energyLossKwh: 0.38, feeAmount: dOffset == 3 ? 10.0 : 0.0,
                     isManualFee: dOffset == 3, geofenceId: 2,
                     chargeId: nil, energyAddedKwh: nil, rangeAddedKm: nil, cost: nil
@@ -195,7 +195,7 @@ final class MockDataProvider {
                     startDate: iso.string(from: moS), endDate: iso.string(from: moE),
                     durationMin: Double(49 + dOffset % 5), isOngoing: false, needsGeocode: false,
                     driveId: didMo, distanceKm: distMo, efficiencyWhKm: 158 + dOffset,
-                    startAddress: "世纪公园, 上海市", endAddress: "陆家嘴金融城, 上海市",
+                    startAddress: "世纪公园", endAddress: "平江路, 苏州市",
                     startLat: 31.2156, startLon: 121.5533, endLat: 31.2397, endLon: 121.4998,
                     category: dOffset % 2 == 1 ? nil : "commute",
                     address: nil, lat: nil, lon: nil, socDelta: -9,
@@ -295,7 +295,14 @@ final class MockDataProvider {
                 needsGeocode: false,
                 routePoints: pts
             ),
-            charge: mockCharge
+            charge: mockCharge,
+            slowChargeReminder: SlowChargeReminder(
+                shouldRemind: true,
+                thresholdDays: 30,
+                daysSinceLastAc: 36,
+                lastAcChargeDate: nil,
+                hasAcHistory: true
+            )
         )
     }
 

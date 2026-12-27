@@ -45,8 +45,40 @@ actor ReverseGeocoderService {
             )
             guard let pm = placemarks.first else { return nil }
 
-            let poi = pm.name ?? pm.thoroughfare ?? pm.subLocality ?? "未知地点"
-            let city = pm.locality ?? pm.administrativeArea ?? ""
+            let aoi = pm.areasOfInterest?.first?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawName = pm.name?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let street = [pm.thoroughfare, pm.subThoroughfare]
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined()
+            let adminArea = pm.administrativeArea?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let locality = pm.locality?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let subLocality = pm.subLocality?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+            var poi: String
+            if let aoi, !aoi.isEmpty {
+                poi = aoi
+            } else if let rawName, !rawName.isEmpty {
+                let looksVerboseAdmin = rawName.count > 10 && (
+                    (!adminArea.isEmpty && rawName.hasPrefix(adminArea)) ||
+                    (!locality.isEmpty && rawName.hasPrefix(locality))
+                )
+                if looksVerboseAdmin && !street.isEmpty {
+                    poi = street
+                } else {
+                    poi = rawName
+                    for prefix in [adminArea, locality, subLocality] where !prefix.isEmpty && poi.hasPrefix(prefix) {
+                        let rest = String(poi.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if rest.count >= 2 { poi = rest }
+                    }
+                }
+            } else if !street.isEmpty {
+                poi = street
+            } else {
+                poi = subLocality.isEmpty ? "未知地点" : subLocality
+            }
+
+            let city = locality.isEmpty ? adminArea : locality
             var shortName = city.isEmpty || poi.contains(city) ? poi : "\(poi), \(city)"
 
             // Prevent non-Chinese responses (e.g. proxy/VPN海外路由) from poisoning China address cache

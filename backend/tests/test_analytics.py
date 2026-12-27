@@ -10,6 +10,7 @@ from app.services.analytics import (
     compute_category_breakdown,
     compute_charge_heater_segments,
     compute_elevation_stats,
+    compute_slow_charge_reminder,
 )
 
 
@@ -159,6 +160,28 @@ class TestAnalytics(unittest.TestCase):
         self.assertAlmostEqual(res[0]["distance_km"], 80.0, places=1)
         self.assertEqual(sum(r["pct"] for r in res), 100)
         self.assertEqual(res[0]["pct"], 67)
+
+    def test_compute_slow_charge_reminder(self) -> None:
+        now = datetime(2026, 12, 27, 12, 0, 0, tzinfo=timezone.utc)
+        r_recent = compute_slow_charge_reminder(now - timedelta(days=10), now - timedelta(days=60), now, 30)
+        self.assertFalse(r_recent["should_remind"])
+        self.assertEqual(r_recent["days_since_last_ac"], 10)
+        self.assertTrue(r_recent["has_ac_history"])
+
+        r_old = compute_slow_charge_reminder(now - timedelta(days=36), now - timedelta(days=60), now, 30)
+        self.assertTrue(r_old["should_remind"])
+        self.assertEqual(r_old["days_since_last_ac"], 36)
+        self.assertTrue(r_old["has_ac_history"])
+
+        r_new = compute_slow_charge_reminder(None, now - timedelta(days=12), now, 30)
+        self.assertFalse(r_new["should_remind"])
+        self.assertIsNone(r_new["days_since_last_ac"])
+        self.assertFalse(r_new["has_ac_history"])
+
+        r_none = compute_slow_charge_reminder(None, now - timedelta(days=45), now, 30)
+        self.assertTrue(r_none["should_remind"])
+        self.assertIsNone(r_none["days_since_last_ac"])
+        self.assertFalse(r_none["has_ac_history"])
 
 
 if __name__ == "__main__":

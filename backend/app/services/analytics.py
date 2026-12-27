@@ -452,3 +452,31 @@ def compute_category_breakdown(
             }
         )
     return out
+
+
+def compute_slow_charge_reminder(
+    last_ac_full_charge_at: Optional[datetime],
+    first_activity_at: Optional[datetime],
+    now: datetime,
+    threshold_days: int = 30,
+) -> Dict[str, Any]:
+    """Compute whether the user should be reminded to do an AC slow charge to >=95%."""
+    if last_ac_full_charge_at is not None:
+        days_since = max(0, int((now - last_ac_full_charge_at).total_seconds() // 86400))
+        return {
+            "should_remind": days_since >= threshold_days,
+            "threshold_days": threshold_days,
+            "days_since_last_ac": days_since,
+            "last_ac_charge_date": last_ac_full_charge_at.isoformat(),
+            "has_ac_history": True,
+        }
+    history_days = 0
+    if first_activity_at is not None:
+        history_days = max(0, int((now - first_activity_at).total_seconds() // 86400))
+    return {
+        "should_remind": history_days >= threshold_days,
+        "threshold_days": threshold_days,
+        "days_since_last_ac": None,
+        "last_ac_charge_date": None,
+        "has_ac_history": False,
+    }

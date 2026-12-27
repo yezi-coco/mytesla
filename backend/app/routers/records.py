@@ -3,16 +3,17 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.auth import verify_bearer_token
 from app.config import settings
 from app.db import db
-from app.services.analytics import downsample_indices
-from app.services.geo import geo_cache_key, is_valid_cached_address
+from app.services.analytics import compute_slow_charge_reminder, downsample_indices
+from app.services.geo import CityIndex, geo_cache_key, is_valid_cached_address, shorten_cn_address
 from app.services.parking import derive_parking_windows
 from app.services.pricing import resolve_parking_fee_state
 from app.services.repository import (
+    detect_home_city,
     get_car_efficiency,
     load_active_charging_station_rules,
     load_activity_windows,
@@ -37,15 +38,22 @@ def _addr_lookup(
     lat: Optional[float],
     lon: Optional[float],
     fallback: Optional[str],
+    city_index: Optional[CityIndex] = None,
+    home_city: Optional[str] = None,
 ) -> tuple[str, bool]:
+    matched_city = (
+        city_index.match_city(lat, lon)
+        if (city_index is not None and lat is not None and lon is not None)
+        else None
+    )
     if lat is not None and lon is not None:
         hit = cache_map.get(geo_cache_key(lat, lon))
         if hit:
             if is_valid_cached_address(lat, lon, hit[0]):
-                return hit[0], False
-            return (fallback or hit[0] or "未知地点"), True
-        return (fallback or "未知地点"), True
-    return (fallback or "未知地点"), False
+                return shorten_cn_address(hit[0], city=matched_city, home_city=home_city), False
+            return shorten_cn_address(fallback or hit[0], city=matched_city, home_city=home_city), True
+        return shorten_cn_address(fallback, city=matched_city, home_city=home_city), True
+    return shorten_cn_address(fallback, city=matched_city, home_city=home_city), False
 
 
 def _addr_lookup_with_geofence(
@@ -56,6 +64,8 @@ def _addr_lookup_with_geofence(
     lon: Optional[float],
     fallback: Optional[str],
     station_rules: Optional[List[Dict[str, Any]]] = None,
+    city_index: Optional[CityIndex] = None,
+    home_city: Optional[str] = None,
 ) -> tuple[str, bool, Optional[Dict[str, Any]]]:
     matched_fence = match_parking_geofence(lat, lon, fences)
     matched_place = match_saved_place(lat, lon, saved_places)
@@ -66,7 +76,7 @@ def _addr_lookup_with_geofence(
     if station_rules:
         if matched_station := match_charging_station_rule(lat, lon, station_rules):
             return str(matched_station["name"]), False, None
-    addr, need_geo = _addr_lookup(cache_map, lat, lon, fallback)
+    addr, need_geo = _addr_lookup(cache_map, lat, lon, fallback, city_index=city_index, home_city=home_city)
     return addr, need_geo, None
 
 
@@ -92,6 +102,8 @@ async def _fetch_drive_items(
     fences: Optional[List[Dict[str, Any]]] = None,
     saved_places: Optional[List[Dict[str, Any]]] = None,
     station_rules: Optional[List[Dict[str, Any]]] = None,
+    city_index: Optional[CityIndex] = None,
+    home_city: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     params: List[Any] = [car_id]
     where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
@@ -148,8 +160,14 @@ async def _fetch_drive_items(
         slon = float(r["start_lon"]) if r["start_lon"] is not None else None
         elat = float(r["end_lat"]) if r["end_lat"] is not None else None
         elon = float(r["end_lon"]) if r["end_lon"] is not None else None
-        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, r["start_address"], station_rules)
-        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, r["end_address"], station_rules)
+        s_addr, s_need, _ = _addr_lookup_with_geofence(
+            cache_map, fences, saved_places, slat, slon, r["start_address"], station_rules,
+            city_index=city_index, home_city=home_city,
+        )
+        e_addr, e_need, _ = _addr_lookup_with_geofence(
+            cache_map, fences, saved_places, elat, elon, r["end_address"], station_rules,
+            city_index=city_index, home_city=home_city,
+        )
 
         dist = float(r["distance"] or 0.0)
         s_range = r["start_rated_range_km"] if r["start_rated_range_km"] is not None else r["start_ideal_range_km"]
@@ -190,6 +208,8 @@ async def _fetch_charge_items(
     start_dt: Optional[datetime],
     end_dt: Optional[datetime],
     station_rules: Optional[List[Dict[str, Any]]] = None,
+    city_index: Optional[CityIndex] = None,
+    home_city: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     params: List[Any] = [car_id]
     where = ["c.car_id = $1"]
@@ -232,7 +252,7 @@ async def _fetch_charge_items(
     for r in rows:
         lat = float(r["lat"]) if r["lat"] is not None else None
         lon = float(r["lon"]) if r["lon"] is not None else None
-        addr, need_geo = _addr_lookup(cache_map, lat, lon, r["address"])
+        addr, need_geo = _addr_lookup(cache_map, lat, lon, r["address"], city_index=city_index, home_city=home_city)
         saved_rule_id = int(r["station_rule_id"]) if r["station_rule_id"] is not None else None
         matched_rule = _resolve_charge_station_rule(lat, lon, saved_rule_id, station_rules)
         matched_rule_id = int(matched_rule["id"]) if matched_rule is not None else saved_rule_id
@@ -279,6 +299,8 @@ async def _fetch_parking_items(
     fences: Optional[List[Dict[str, Any]]] = None,
     saved_places: Optional[List[Dict[str, Any]]] = None,
     station_rules: Optional[List[Dict[str, Any]]] = None,
+    city_index: Optional[CityIndex] = None,
+    home_city: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     now = datetime.now(timezone.utc)
     activities = await load_activity_windows(db.pool, car_id, start_dt, end_dt)
@@ -325,7 +347,10 @@ async def _fetch_parking_items(
 
     items: List[Dict[str, Any]] = []
     for w in chronological:
-        addr, need_geo, matched_fence = _addr_lookup_with_geofence(cache_map, fences, saved_places, w.latitude, w.longitude, w.address, station_rules)
+        addr, need_geo, matched_fence = _addr_lookup_with_geofence(
+            cache_map, fences, saved_places, w.latitude, w.longitude, w.address, station_rules,
+            city_index=city_index, home_city=home_city,
+        )
         range_loss = None
         energy_loss = None
         soc_delta = None
@@ -383,12 +408,14 @@ async def _fetch_parking_items(
 
 
 @router.get("/records/recent")
-async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[str, Any]:
+async def get_recent_drive(request: Request, car_id: Optional[int] = Query(default=None)) -> Dict[str, Any]:
     cid = await resolve_car_id(db.pool, car_id)
     eff, _ = await get_car_efficiency(db.pool, cid)
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
     station_rules = await load_active_charging_station_rules(db.pool)
+    city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+    home_city = await detect_home_city(db.pool, cid, city_index)
     row = await db.pool.fetchrow(
         """
         SELECT
@@ -432,8 +459,14 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         elat = float(row["end_lat"]) if row["end_lat"] is not None else None
         elon = float(row["end_lon"]) if row["end_lon"] is not None else None
         cache_map = await load_address_cache_map(db.pool, [(slat, slon), (elat, elon)])
-        s_addr, s_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, slat, slon, row["start_address"], station_rules)
-        e_addr, e_need, _ = _addr_lookup_with_geofence(cache_map, fences, saved_places, elat, elon, row["end_address"], station_rules)
+        s_addr, s_need, _ = _addr_lookup_with_geofence(
+            cache_map, fences, saved_places, slat, slon, row["start_address"], station_rules,
+            city_index=city_index, home_city=home_city,
+        )
+        e_addr, e_need, _ = _addr_lookup_with_geofence(
+            cache_map, fences, saved_places, elat, elon, row["end_address"], station_rules,
+            city_index=city_index, home_city=home_city,
+        )
 
         dist = float(row["distance"] or 0.0)
         s_range = row["start_rated_range_km"] if row["start_rated_range_km"] is not None else row["start_ideal_range_km"]
@@ -496,7 +529,7 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
         clat = float(c_row["lat"]) if c_row["lat"] is not None else None
         clon = float(c_row["lon"]) if c_row["lon"] is not None else None
         c_cache = await load_address_cache_map(db.pool, [(clat, clon)])
-        c_addr, c_need = _addr_lookup(c_cache, clat, clon, c_row["address"])
+        c_addr, c_need = _addr_lookup(c_cache, clat, clon, c_row["address"], city_index=city_index, home_city=home_city)
         c_saved_rule_id = int(c_row["station_rule_id"]) if c_row["station_rule_id"] is not None else None
         if matched_rule := _resolve_charge_station_rule(clat, clon, c_saved_rule_id, station_rules):
             c_addr = str(matched_rule["name"])
@@ -523,15 +556,53 @@ async def get_recent_drive(car_id: Optional[int] = Query(default=None)) -> Dict[
             "power_points": power_points,
         }
 
+    # Option B AC slow-charge calibration reminder (>=95% SoC, non-DC, peak <=22kW, >=1kWh)
+    last_ac_raw = await db.pool.fetchval(
+        """
+        SELECT MAX(COALESCE(cp.end_date, cp.start_date))
+        FROM charging_processes cp
+        WHERE cp.car_id = $1
+          AND cp.end_date IS NOT NULL
+          AND COALESCE(cp.charge_energy_added, 0) >= 1.0
+          AND COALESCE(cp.end_battery_level, 0) >= 95
+          AND NOT EXISTS (
+              SELECT 1 FROM charges ch
+              WHERE ch.charging_process_id = cp.id
+                AND (ch.fast_charger_present IS TRUE OR COALESCE(ch.charger_power, 0) > 22)
+          )
+        """,
+        cid,
+    )
+    first_activity_raw = None
+    if last_ac_raw is None:
+        first_activity_raw = await db.pool.fetchval(
+            """
+            SELECT MIN(ts) FROM (
+                SELECT MIN(start_date) AS ts FROM drives WHERE car_id = $1
+                UNION ALL
+                SELECT MIN(start_date) AS ts FROM charging_processes WHERE car_id = $1
+            ) t
+            """,
+            cid,
+        )
+    slow_charge_reminder = compute_slow_charge_reminder(
+        last_ac_full_charge_at=to_utc_aware(last_ac_raw),
+        first_activity_at=to_utc_aware(first_activity_raw),
+        now=datetime.now(timezone.utc),
+        threshold_days=30,
+    )
+
     return {
         "drive": drive_payload,
         "charge": charge_payload,
         "suggested_station": None,
+        "slow_charge_reminder": slow_charge_reminder,
     }
 
 
 @router.get("/records/timeline")
 async def get_timeline(
+    request: Request,
     car_id: Optional[int] = Query(default=None),
     type: Literal["all", "drive", "charge", "parking"] = Query(default="all"),
     period: Optional[str] = Query(default="30d"),
@@ -546,18 +617,20 @@ async def get_timeline(
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
     station_rules = await load_active_charging_station_rules(db.pool)
+    city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+    home_city = await detect_home_city(db.pool, cid, city_index)
     s_dt, e_dt = parse_period_bounds(period, start_date, end_date)
 
     items: List[Dict[str, Any]] = []
     if category is not None:
-        items.extend(await _fetch_drive_items(cid, s_dt, e_dt, category, eff, fences, saved_places, station_rules))
+        items.extend(await _fetch_drive_items(cid, s_dt, e_dt, category, eff, fences, saved_places, station_rules, city_index=city_index, home_city=home_city))
     else:
         if type in ("all", "drive"):
-            items.extend(await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places, station_rules))
+            items.extend(await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places, station_rules, city_index=city_index, home_city=home_city))
         if type in ("all", "charge"):
-            items.extend(await _fetch_charge_items(cid, s_dt, e_dt, station_rules))
+            items.extend(await _fetch_charge_items(cid, s_dt, e_dt, station_rules, city_index=city_index, home_city=home_city))
         if type in ("all", "parking"):
-            items.extend(await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules))
+            items.extend(await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules, city_index=city_index, home_city=home_city))
 
     items.sort(key=lambda x: x["start_date"], reverse=True)
     total = len(items)
@@ -575,6 +648,7 @@ async def get_timeline(
 
 @router.get("/records/day")
 async def get_day_records(
+    request: Request,
     date: str = Query(..., description="YYYY-MM-DD in local timezone"),
     car_id: Optional[int] = Query(default=None),
 ) -> Dict[str, Any]:
@@ -590,9 +664,11 @@ async def get_day_records(
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
     station_rules = await load_active_charging_station_rules(db.pool)
+    city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+    home_city = await detect_home_city(db.pool, cid, city_index)
 
-    drives = await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places, station_rules)
-    parkings = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules)
+    drives = await _fetch_drive_items(cid, s_dt, e_dt, None, eff, fences, saved_places, station_rules, city_index=city_index, home_city=home_city)
+    parkings = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules, city_index=city_index, home_city=home_city)
     items = sorted(drives + parkings, key=lambda x: x["start_date"], reverse=True)
     total_dist = round(sum(float(d["distance_km"]) for d in drives), 1)
     return {"date": date, "total_distance_km": total_dist, "items": items}
@@ -600,6 +676,7 @@ async def get_day_records(
 
 @router.get("/parkings/recent")
 async def get_recent_parkings_for_fees(
+    request: Request,
     car_id: Optional[int] = Query(default=None),
     period: Optional[str] = Query(default="30d"),
     limit: int = Query(default=20, ge=1, le=50),
@@ -609,8 +686,10 @@ async def get_recent_parkings_for_fees(
     fences = await load_parking_geofences(db.pool)
     saved_places = await load_saved_places(db.pool)
     station_rules = await load_active_charging_station_rules(db.pool)
+    city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+    home_city = await detect_home_city(db.pool, cid, city_index)
     s_dt, e_dt = parse_period_bounds(period, None, None)
-    items = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules)
+    items = await _fetch_parking_items(cid, s_dt, e_dt, eff, fences, saved_places, station_rules, city_index=city_index, home_city=home_city)
     completed = [p for p in items if not p["is_ongoing"]]
     completed.sort(key=lambda x: x["start_date"], reverse=True)
     return {"items": completed[:limit]}

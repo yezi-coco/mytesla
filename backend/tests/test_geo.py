@@ -12,6 +12,8 @@ from app.services.geo import (
     is_valid_cached_address,
     match_charging_station_rule,
     match_saved_place,
+    normalize_city_stem,
+    shorten_cn_address,
     wgs84_to_gcj02,
 )
 
@@ -103,6 +105,36 @@ class TestGeo(unittest.TestCase):
         self.assertEqual(matched["name"], "陆家嘴超充站")
         self.assertIsNone(match_charging_station_rule(31.2304, 121.4737, rules))
         self.assertIsNone(match_charging_station_rule(None, 121.4998, rules))
+
+    def test_shorten_cn_address_home_vs_other_city(self) -> None:
+        self.assertEqual(normalize_city_stem("上海市"), "上海")
+        self.assertEqual(normalize_city_stem("上海"), "上海")
+        # Inside home city -> drop trailing ", XX市" and redundant prefixes
+        self.assertEqual(
+            shorten_cn_address("上海市浦东新区张江镇张江科技园, 上海市", city="上海市", home_city="上海市"),
+            "张江科技园",
+        )
+        self.assertEqual(
+            shorten_cn_address("张江科技园（地下停车场东出口）, 上海市", city="上海市", home_city="上海市"),
+            "张江科技园",
+        )
+        # Out-of-town trip -> keep ", XX市"
+        self.assertEqual(
+            shorten_cn_address("苏州市姑苏区平江路, 苏州市", city="苏州市", home_city="上海市"),
+            "平江路, 苏州市",
+        )
+        # OSM Nominatim long comma chain
+        self.assertEqual(
+            shorten_cn_address("188, 世纪大道, 陆家嘴街道, 浦东新区, 上海市, 200120, 中国", home_city="上海市"),
+            "世纪大道",
+        )
+        self.assertEqual(
+            shorten_cn_address("18, 平江路, 姑苏区, 苏州市, 江苏省, 215005, 中国", home_city="上海市"),
+            "平江路, 苏州市",
+        )
+        # Never over-strip short names
+        self.assertEqual(shorten_cn_address("浦东新区", city="上海市", home_city="上海市"), "浦东新区")
+        self.assertEqual(shorten_cn_address(None), "未知地点")
 
 
 if __name__ == "__main__":

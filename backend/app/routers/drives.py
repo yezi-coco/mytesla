@@ -2,15 +2,17 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.auth import verify_bearer_token
 from app.db import db
 from app.schemas import BatchTagRequest, GenericOkResponse
 from app.services.analytics import PositionPoint, analyze_drive_positions
 from app.services.elevation import ElevationEnricher
+from app.services.geo import CityIndex, shorten_cn_address
 from app.services.geocoder import AddressResolver
 from app.services.repository import (
+    detect_home_city,
     get_car_efficiency,
     get_global_avg_price,
     load_active_charging_station_rules,
@@ -64,6 +66,7 @@ async def batch_tag_drives(payload: BatchTagRequest) -> GenericOkResponse:
 @router.get("/drives/{drive_id}")
 async def get_drive_detail(
     drive_id: int,
+    request: Request,
     enrich_elevation: bool = Query(default=True),
 ) -> Dict[str, Any]:
     row = await db.pool.fetchrow(
@@ -156,6 +159,8 @@ async def get_drive_detail(
     saved_places = await load_saved_places(db.pool)
     fences = await load_parking_geofences(db.pool)
     station_rules = await load_active_charging_station_rules(db.pool)
+    city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+    home_city = await detect_home_city(db.pool, car_id, city_index)
     if s_place := match_saved_place(slat, slon, saved_places):
         s_addr = str(s_place["name"])
         s_need = False
@@ -165,6 +170,9 @@ async def get_drive_detail(
     elif s_station := match_charging_station_rule(slat, slon, station_rules):
         s_addr = str(s_station["name"])
         s_need = False
+    else:
+        s_city = city_index.match_city(slat, slon) if (city_index is not None and slat is not None and slon is not None) else None
+        s_addr = shorten_cn_address(s_addr, city=s_city, home_city=home_city)
     if e_place := match_saved_place(elat, elon, saved_places):
         e_addr = str(e_place["name"])
         e_need = False
@@ -174,6 +182,9 @@ async def get_drive_detail(
     elif e_station := match_charging_station_rule(elat, elon, station_rules):
         e_addr = str(e_station["name"])
         e_need = False
+    else:
+        e_city = city_index.match_city(elat, elon) if (city_index is not None and elat is not None and elon is not None) else None
+        e_addr = shorten_cn_address(e_addr, city=e_city, home_city=home_city)
 
     return {
         "drive_id": int(row["id"]),
