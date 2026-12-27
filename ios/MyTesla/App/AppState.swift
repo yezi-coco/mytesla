@@ -54,6 +54,16 @@ final class AppState {
         }
     }
 
+    var slowChargeReminderEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(slowChargeReminderEnabled, forKey: Keys.slowChargeReminderEnabled)
+            if slowChargeReminderEnabled {
+                clearSlowChargeReminderSnooze(carId: selectedCarId ?? cars.first?.id)
+            }
+        }
+    }
+
+    var slowChargeSnoozeVersion: Int = 0
     var cars: [CarItem] = []
     var health: HealthResponse?
     var selectedTab: AppTab = .records
@@ -73,6 +83,8 @@ final class AppState {
         static let selectedCarId = "mytesla.selectedCarId"
         static let fontConfig = "mytesla.fontConfig"
         static let importedFonts = "mytesla.importedFonts"
+        static let slowChargeReminderEnabled = "mytesla.slowChargeReminderEnabled"
+        static let slowChargeSnoozePrefix = "mytesla.slowChargeSnoozeUntil_"
     }
 
     init() {
@@ -98,12 +110,20 @@ final class AppState {
             loadedFontConfig = AppFontConfig()
         }
 
+        let savedReminderEnabled: Bool
+        if UserDefaults.standard.object(forKey: Keys.slowChargeReminderEnabled) == nil {
+            savedReminderEnabled = true
+        } else {
+            savedReminderEnabled = UserDefaults.standard.bool(forKey: Keys.slowChargeReminderEnabled)
+        }
+
         self.serverBaseURL = savedURL
         self.apiToken = savedToken
         self.isDemoMode = savedDemo
         self.selectedCarId = savedCarId
         self.importedFonts = loadedImported
         self.fontConfig = loadedFontConfig
+        self.slowChargeReminderEnabled = savedReminderEnabled
         AppFontCatalog.registerSavedFonts(loadedImported)
         self.apiClient = APIClient(baseURL: savedURL, apiToken: savedToken, isDemoMode: savedDemo, selectedCarId: savedCarId)
     }
@@ -166,6 +186,33 @@ final class AppState {
 
     func notifyRecordsChanged() {
         recordsRevision += 1
+    }
+
+    private func snoozeKey(for carId: Int?) -> String {
+        "\(Keys.slowChargeSnoozePrefix)\(carId ?? 0)"
+    }
+
+    func isSlowChargeReminderSnoozed(carId: Int?) -> Bool {
+        let _ = slowChargeSnoozeVersion
+        let untilTs = UserDefaults.standard.double(forKey: snoozeKey(for: carId))
+        guard untilTs > 0 else { return false }
+        return Date().timeIntervalSince1970 < untilTs
+    }
+
+    func snoozeSlowChargeReminder(carId: Int?, days: Int = 3) {
+        let cal = Calendar.current
+        let todayStart = cal.startOfDay(for: Date())
+        let wakeDate = cal.date(byAdding: .day, value: days + 1, to: todayStart)
+            ?? Date().addingTimeInterval(Double(days) * 86400)
+        UserDefaults.standard.set(wakeDate.timeIntervalSince1970, forKey: snoozeKey(for: carId))
+        slowChargeSnoozeVersion += 1
+    }
+
+    func clearSlowChargeReminderSnooze(carId: Int?) {
+        let key = snoozeKey(for: carId)
+        guard UserDefaults.standard.object(forKey: key) != nil else { return }
+        UserDefaults.standard.removeObject(forKey: key)
+        slowChargeSnoozeVersion += 1
     }
 
     func setLegacyTabBarHidden(_ hidden: Bool) {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -100,6 +101,111 @@ def is_valid_cached_address(
     if lat is not None and lon is not None and not out_of_china(lat, lon):
         return has_cjk(cleaned)
     return True
+
+
+_RE_POSTCODE = re.compile(r"^\d{5,6}$")
+_RE_DIGITS = re.compile(r"^\d+[A-Za-z]?号?$")
+_RE_PROVINCE = re.compile(r"^[\u4e00-\u9fff]{2,5}(?:省|自治区|特别行政区)$")
+_RE_CITY = re.compile(r"^[\u4e00-\u9fff]{2,6}(?:市|自治州|地区|盟)$")
+_RE_DISTRICT = re.compile(r"^[\u4e00-\u9fff]{2,6}(?:区|县|旗)$")
+_RE_TOWN = re.compile(r"^[\u4e00-\u9fff]{2,8}(?:街道|镇|乡|苏木)$")
+_RE_LEAD_PREFIXES = (
+    re.compile(r"^中国\s*"),
+    re.compile(r"^[\u4e00-\u9fff]{2,5}(?:省|自治区|特别行政区)"),
+    re.compile(r"^([\u4e00-\u9fff]{2,5}市)"),
+    re.compile(r"^[\u4e00-\u9fff]{2,5}(?:区|县)"),
+    re.compile(r"^[\u4e00-\u9fff]{2,6}(?:街道|镇|乡)"),
+)
+_RE_TRAILING_PAREN = re.compile(r"[（(][^（）()]{2,}[）)]$")
+
+
+def normalize_city_stem(city: Optional[str]) -> Optional[str]:
+    """Normalize Chinese city name for home vs out-of-town comparison ('杭州市' == '杭州')."""
+    if not city:
+        return None
+    s = city.strip()
+    if not s:
+        return None
+    for suffix in ("特别行政区", "自治州", "地区", "市", "盟"):
+        if len(s) > len(suffix) and s.endswith(suffix):
+            return s[: -len(suffix)]
+    return s
+
+
+def shorten_cn_address(
+    raw: Optional[str],
+    city: Optional[str] = None,
+    home_city: Optional[str] = None,
+) -> str:
+    """Shorten verbose Chinese map addresses while keeping city suffix for out-of-town trips."""
+    text = (raw or "").strip()
+    if not text or text == "未知地点":
+        return "未知地点"
+
+    detected_city: Optional[str] = None
+    body = text
+
+    # Normalize comma-separated formats (Apple 'POI, 城市' or OSM Nominatim long chains)
+    parts = [p.strip() for p in re.split(r"[,，]", text) if p.strip()]
+    if len(parts) >= 3:
+        useful: List[str] = []
+        admin_fallback: List[str] = []
+        for p in parts:
+            if p == "中国" or _RE_POSTCODE.match(p):
+                continue
+            if _RE_PROVINCE.match(p):
+                continue
+            if _RE_CITY.match(p):
+                if detected_city is None:
+                    detected_city = p
+                continue
+            if _RE_DISTRICT.match(p) or _RE_TOWN.match(p):
+                admin_fallback.append(p)
+                continue
+            if _RE_DIGITS.match(p):
+                continue
+            useful.append(p)
+        if useful:
+            body = useful[0]
+        elif admin_fallback:
+            body = admin_fallback[0]
+        else:
+            body = parts[0]
+    elif len(parts) == 2:
+        p0, p1 = parts[0], parts[1]
+        if p1 == "中国":
+            body = p0
+        elif _RE_CITY.match(p1) or (city and normalize_city_stem(p1) == normalize_city_stem(city)):
+            detected_city = p1
+            body = p0
+        else:
+            body = p0
+
+    # Progressively strip leading Chinese administrative prefixes only if >=2 chars remain
+    for idx, pat in enumerate(_RE_LEAD_PREFIXES):
+        m = pat.match(body)
+        if not m:
+            continue
+        if idx == 2 and detected_city is None and m.lastindex:
+            detected_city = m.group(1)
+        remainder = body[m.end() :].lstrip(" ,，·-")
+        if len(remainder) >= 2:
+            body = remainder
+
+    # Trim long trailing parenthetical notes like "(地下停车场东出口)"
+    if len(body) > 10:
+        trimmed = _RE_TRAILING_PAREN.sub("", body).strip()
+        if len(trimmed) >= 2:
+            body = trimmed
+
+    eff_city = (city or detected_city or "").strip() or None
+    if home_city and eff_city:
+        home_stem = normalize_city_stem(home_city)
+        eff_stem = normalize_city_stem(eff_city)
+        if home_stem and eff_stem and home_stem != eff_stem:
+            if eff_stem not in body:
+                return f"{body}, {eff_city}"
+    return body
 
 
 def match_saved_place(

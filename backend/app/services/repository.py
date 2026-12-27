@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
@@ -12,6 +14,7 @@ if TYPE_CHECKING:
 
 from app.config import settings
 from app.services.geo import (
+    CityIndex,
     geo_cache_key,
     haversine_meters,
     is_home_work_commute,
@@ -423,3 +426,52 @@ def parse_period_bounds(
 ) -> Tuple[Optional[datetime], Optional[datetime]]:
     """Parse period shortcuts ('today','7d','30d','week'/'this_week','month'/'this_month','year'/'this_year','all') into UTC bounds."""
     return compute_period_bounds(period, start_date, end_date, local_tz())
+
+
+_HOME_CITY_CACHE: Dict[int, Tuple[float, Optional[str]]] = {}
+_HOME_CITY_TTL_SEC = 600.0
+
+
+async def detect_home_city(
+    pool: asyncpg.Pool,
+    car_id: int,
+    city_index: Optional[CityIndex],
+) -> Optional[str]:
+    """Auto-detect the user's home city from saved 'home' place or recent drive frequency."""
+    if city_index is None or city_index.city_count == 0:
+        return None
+    now_mono = time.monotonic()
+    cached = _HOME_CITY_CACHE.get(car_id)
+    if cached is not None and (now_mono - cached[0]) < _HOME_CITY_TTL_SEC:
+        return cached[1]
+
+    home_city: Optional[str] = None
+    home_row = await pool.fetchrow(
+        "SELECT latitude, longitude FROM app_saved_places WHERE place_key = 'home' LIMIT 1"
+    )
+    if home_row and home_row["latitude"] is not None and home_row["longitude"] is not None:
+        home_city = city_index.match_city(float(home_row["latitude"]), float(home_row["longitude"]))
+
+    if not home_city:
+        rows = await pool.fetch(
+            """
+            SELECT ep.latitude AS lat, ep.longitude AS lon
+            FROM drives d
+            JOIN positions ep ON ep.id = d.end_position_id
+            WHERE d.car_id = $1 AND d.end_date IS NOT NULL
+              AND ep.latitude IS NOT NULL AND ep.longitude IS NOT NULL
+            ORDER BY d.start_date DESC
+            LIMIT 200
+            """,
+            car_id,
+        )
+        counts: Counter[str] = Counter()
+        for r in rows:
+            city = city_index.match_city(float(r["lat"]), float(r["lon"]))
+            if city:
+                counts[city] += 1
+        if counts:
+            home_city = counts.most_common(1)[0][0]
+
+    _HOME_CITY_CACHE[car_id] = (now_mono, home_city)
+    return home_city

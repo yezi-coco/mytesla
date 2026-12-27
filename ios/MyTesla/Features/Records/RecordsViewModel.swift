@@ -65,12 +65,14 @@ struct TimelineSection: Identifiable {
 private struct CachedRecentSummary: Codable {
     let drive: RecentDriveSummary?
     let charge: RecentChargeSummary?
+    let slowChargeReminder: SlowChargeReminder?
 }
 
 @MainActor
 final class RecordsViewModel: ObservableObject {
     @Published var recentDrive: RecentDriveSummary?
     @Published var recentCharge: RecentChargeSummary?
+    @Published var slowChargeReminder: SlowChargeReminder?
     @Published var items: [TimelineItem] = [] {
         didSet { rebuildSections() }
     }
@@ -142,6 +144,7 @@ final class RecordsViewModel: ObservableObject {
             if let cachedSummary: CachedRecentSummary = await LocalDiskCache.shared.load(CachedRecentSummary.self, key: "recent_summary") {
                 recentDrive = cachedSummary.drive
                 recentCharge = cachedSummary.charge
+                slowChargeReminder = cachedSummary.slowChargeReminder
             } else if let cachedRecent: RecentDriveSummary = await LocalDiskCache.shared.load(RecentDriveSummary.self, key: "recent_drive") {
                 recentDrive = cachedRecent
             }
@@ -161,13 +164,18 @@ final class RecordsViewModel: ObservableObject {
             let (recentRes, timelineRes) = try await (recentTask, timelineTask)
             self.recentDrive = recentRes.drive
             self.recentCharge = recentRes.charge
+            self.slowChargeReminder = recentRes.slowChargeReminder
             self.items = timelineRes.items
             self.hasMore = timelineRes.hasMore
             succeeded = true
             if !api.isDemoMode && !hasActiveFilter {
                 await LocalDiskCache.shared.save(timelineRes.items, key: "timeline_default")
                 await LocalDiskCache.shared.save(
-                    CachedRecentSummary(drive: recentRes.drive, charge: recentRes.charge),
+                    CachedRecentSummary(
+                        drive: recentRes.drive,
+                        charge: recentRes.charge,
+                        slowChargeReminder: recentRes.slowChargeReminder
+                    ),
                     key: "recent_summary"
                 )
             }

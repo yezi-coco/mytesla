@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.auth import verify_bearer_token
 from app.db import db
@@ -17,8 +17,10 @@ from app.services.analytics import (
     compute_charge_heater_segments,
     downsample_indices,
 )
+from app.services.geo import CityIndex, shorten_cn_address
 from app.services.geocoder import AddressResolver
 from app.services.repository import (
+    detect_home_city,
     load_active_charging_station_rules,
     match_charging_station_rule,
     to_utc_aware,
@@ -56,7 +58,7 @@ async def _get_optional_charge_columns() -> Dict[str, bool]:
 
 
 @router.get("/charges/{charge_id}")
-async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
+async def get_charge_detail(charge_id: int, request: Request) -> Dict[str, Any]:
     cols = await _get_optional_charge_columns()
     cp_temp_expr = "c.outside_temp_avg" if cols["cp_outside_temp_avg"] else "NULL::double precision AS outside_temp_avg"
 
@@ -200,6 +202,15 @@ async def get_charge_detail(charge_id: int) -> Dict[str, Any]:
     if matched_rule is not None:
         addr = str(matched_rule["name"])
         need_geo = False
+    else:
+        city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+        home_city = await detect_home_city(db.pool, int(row["car_id"]), city_index)
+        matched_city = (
+            city_index.match_city(lat, lon)
+            if (city_index is not None and lat is not None and lon is not None)
+            else None
+        )
+        addr = shorten_cn_address(addr, city=matched_city, home_city=home_city)
 
     return {
         "charge_id": int(row["id"]),

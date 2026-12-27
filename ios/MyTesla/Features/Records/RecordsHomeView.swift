@@ -32,6 +32,16 @@ struct RecordsHomeView: View {
                     onRefresh: { await vm.refresh(api: appState.apiClient) }
                 ) {
                     VStack(spacing: 14) {
+                        // Compact AC slow-charge calibration reminder (Style B)
+                        if shouldShowSlowChargeReminder, let reminder = vm.slowChargeReminder {
+                            SlowChargeReminderBanner(reminder: reminder) {
+                                appState.snoozeSlowChargeReminder(
+                                    carId: appState.selectedCarId ?? appState.cars.first?.id,
+                                    days: 3
+                                )
+                            }
+                        }
+
                         // Active filter pill summary if filtered
                         if vm.hasActiveFilter && !vm.isBatchMode {
                             activeFilterBanner
@@ -214,6 +224,11 @@ struct RecordsHomeView: View {
         .onChange(of: appState.recordsRevision) { _, _ in
             Task { await vm.loadAll(api: appState.apiClient, allowBackfill: false) }
         }
+        .onChange(of: vm.slowChargeReminder) { _, latest in
+            if latest?.shouldRemind == false {
+                appState.clearSlowChargeReminderSnooze(carId: appState.selectedCarId ?? appState.cars.first?.id)
+            }
+        }
         .onChange(of: path.count) { _, count in
             // Hide TabBar on immersive DriveDetail only; Parking/Charge keep TabBar visible.
             if count == 0 {
@@ -226,6 +241,17 @@ struct RecordsHomeView: View {
             if active { openSwipeDriveId = nil }
             appState.setLegacyTabBarHidden(active)
         }
+    }
+
+    private var shouldShowSlowChargeReminder: Bool {
+        guard appState.slowChargeReminderEnabled,
+              !vm.hasActiveFilter,
+              !vm.isBatchMode,
+              vm.slowChargeReminder?.shouldRemind == true else {
+            return false
+        }
+        let cid = appState.selectedCarId ?? appState.cars.first?.id
+        return !appState.isSlowChargeReminderSnoozed(carId: cid)
     }
 
     // Top bar: left EMPTY, center 记录, right glass pill (筛选 + 分类)
@@ -422,6 +448,98 @@ struct RecordsHomeView: View {
         .liquidGlassRoundedRect(cornerRadius: 22, interactive: false)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+}
+
+// MARK: - Style B Compact AC Slow-Charge Calibration Reminder Banner
+private struct SlowChargeReminderBanner: View {
+    let reminder: SlowChargeReminder
+    let onDismiss: () -> Void
+
+    @State private var isDismissing = false
+    @State private var isContentHidden = false
+    @State private var isCollapsed = false
+
+    private var titleText: String {
+        if let days = reminder.daysSinceLastAc {
+            return "已 \(days) 天未慢充校准"
+        }
+        return "近 \(reminder.thresholdDays) 天未慢充校准"
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(AppTheme.amber.opacity(0.16))
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(hex: 0xD97706))
+            }
+            .frame(width: 26, height: 26)
+
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(titleText)
+                    .appFont(size: 12.5, weight: .bold)
+                    .foregroundStyle(Color(hex: 0x78350F))
+                    .lineLimit(1)
+                Text("建议近期交流慢充至 95% 以上")
+                    .appFont(size: 11, weight: .medium)
+                    .foregroundStyle(Color(hex: 0x92400E).opacity(0.84))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                triggerDismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .frame(width: 24, height: 24)
+                    .background(Color.black.opacity(0.055))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(TactilePillButtonStyle())
+            .accessibilityLabel("关闭慢充提醒")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 10)
+        .padding(.vertical, 9)
+        .background(Color(hex: 0xFFFBEB).opacity(0.95))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppTheme.amber.opacity(0.24), lineWidth: 0.9)
+        )
+        .shadow(color: AppTheme.amber.opacity(0.07), radius: 8, x: 0, y: 3)
+        .opacity(isContentHidden ? 0 : 1)
+        .scaleEffect(isContentHidden ? 0.94 : 1.0)
+        .blur(radius: isContentHidden ? 2.5 : 0)
+        .frame(maxHeight: isCollapsed ? 0 : 88)
+        .clipped()
+        .padding(.bottom, isCollapsed ? -14 : 0)
+    }
+
+    private func triggerDismiss() {
+        guard !isDismissing else { return }
+        isDismissing = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+
+        // Stage 1: softly dissolve banner content first (opacity + scale + blur)
+        withAnimation(.easeOut(duration: 0.22)) {
+            isContentHidden = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            // Stage 2: smoothly collapse vertical height & parent spacing
+            withAnimation(.easeInOut(duration: 0.34)) {
+                isCollapsed = true
+            }
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            onDismiss()
+        }
     }
 }
 

@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.auth import verify_bearer_token
 from app.config import settings
 from app.db import db
 from app.schemas import FeeUpdateRequest, GenericOkResponse
 from app.services.analytics import PositionPoint
+from app.services.geo import CityIndex, shorten_cn_address
 from app.services.geocoder import AddressResolver
 from app.services.parking import (
     StateSlice,
@@ -19,6 +20,7 @@ from app.services.parking import (
 )
 from app.services.pricing import resolve_parking_fee_state
 from app.services.repository import (
+    detect_home_city,
     load_active_charging_station_rules,
     load_activity_windows,
     load_parking_geofences,
@@ -47,7 +49,7 @@ def _parse_parking_key(parking_key: str) -> tuple[int, datetime]:
 
 
 @router.get("/parking/{parking_key}")
-async def get_parking_detail(parking_key: str) -> Dict[str, Any]:
+async def get_parking_detail(parking_key: str, request: Request) -> Dict[str, Any]:
     car_id, start_ts = _parse_parking_key(parking_key)
     now = datetime.now(timezone.utc)
     activities = await load_activity_windows(
@@ -181,6 +183,15 @@ async def get_parking_detail(parking_key: str) -> Dict[str, Any]:
     elif matched_station := match_charging_station_rule(target.latitude, target.longitude, station_rules):
         short_addr = str(matched_station["name"])
         need_geo = False
+    else:
+        city_index: Optional[CityIndex] = getattr(request.app.state, "city_index", None)
+        home_city = await detect_home_city(db.pool, car_id, city_index)
+        matched_city = (
+            city_index.match_city(target.latitude, target.longitude)
+            if (city_index is not None and target.latitude is not None and target.longitude is not None)
+            else None
+        )
+        short_addr = shorten_cn_address(short_addr, city=matched_city, home_city=home_city)
 
     range_loss = None
     soc_loss = None

@@ -86,13 +86,37 @@ struct RecentChargeSummary: Codable, Equatable {
     }
 }
 
+struct SlowChargeReminder: Codable, Equatable {
+    let shouldRemind: Bool
+    let thresholdDays: Int
+    let daysSinceLastAc: Int?
+    let lastAcChargeDate: String?
+    let hasAcHistory: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case shouldRemind = "should_remind"
+        case thresholdDays = "threshold_days"
+        case daysSinceLastAc = "days_since_last_ac"
+        case lastAcChargeDate = "last_ac_charge_date"
+        case hasAcHistory = "has_ac_history"
+    }
+}
+
 struct RecentDriveResponse: Codable {
     let drive: RecentDriveSummary?
     let charge: RecentChargeSummary?
+    let slowChargeReminder: SlowChargeReminder?
+
+    init(drive: RecentDriveSummary?, charge: RecentChargeSummary?, slowChargeReminder: SlowChargeReminder? = nil) {
+        self.drive = drive
+        self.charge = charge
+        self.slowChargeReminder = slowChargeReminder
+    }
 
     enum CodingKeys: String, CodingKey {
         case drive
         case charge
+        case slowChargeReminder = "slow_charge_reminder"
     }
 }
 

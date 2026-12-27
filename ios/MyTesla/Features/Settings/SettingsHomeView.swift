@@ -176,6 +176,30 @@ struct SettingsHomeView: View {
                                 navRow(icon: "tag.fill", color: AppTheme.purple, title: "行程分类") {
                                     path.append(SettingsRoute.categories)
                                 }
+                                Divider().padding(.leading, 58)
+                                HStack(spacing: 12) {
+                                    iconTile(systemName: "battery.100percent.bolt", color: AppTheme.amber)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("慢充校准提醒")
+                                            .appFont(size: 16, weight: .medium)
+                                            .foregroundStyle(AppTheme.textPrimary)
+                                        Text("超 30 天未慢充至 95% 时提醒")
+                                            .appFont(size: 11.5)
+                                            .foregroundStyle(AppTheme.textSecondary)
+                                    }
+                                    Spacer()
+                                    Toggle(
+                                        "",
+                                        isOn: Binding(
+                                            get: { appState.slowChargeReminderEnabled },
+                                            set: { appState.slowChargeReminderEnabled = $0 }
+                                        )
+                                    )
+                                    .labelsHidden()
+                                    .tint(AppTheme.green)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
                             }
                             .background(Color.white)
                             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
