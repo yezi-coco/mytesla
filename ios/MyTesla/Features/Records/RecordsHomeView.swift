@@ -24,25 +24,14 @@ struct RecordsHomeView: View {
             ZStack(alignment: .top) {
                 AppTheme.pageBackground.ignoresSafeArea()
 
-                ScrollView {
+                PullToRefreshScrollView(
+                    topMargin: 54,
+                    loadingText: "正在刷新记录...",
+                    isEnabled: !vm.isBatchMode,
+                    onPullStart: { openSwipeDriveId = nil },
+                    onRefresh: { await vm.refresh(api: appState.apiClient) }
+                ) {
                     VStack(spacing: 14) {
-                        // Visible loading pill below FloatingStickyHeader until refresh finishes
-                        if vm.isRefreshing {
-                            HStack(spacing: 8) {
-                                ProgressView()
-                                    .controlSize(.small)
-                                Text("正在刷新记录...")
-                                    .appFont(size: 12.5, weight: .medium)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(Color.white.opacity(0.95))
-                            .clipShape(Capsule())
-                            .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-
                         // Active filter pill summary if filtered
                         if vm.hasActiveFilter && !vm.isBatchMode {
                             activeFilterBanner
@@ -130,15 +119,8 @@ struct RecordsHomeView: View {
                             .animation(.snappy(duration: 0.25), value: vm.hasActiveFilter)
                         }
                     }
-                    .animation(.snappy(duration: 0.22), value: vm.isRefreshing)
                     .padding(.horizontal, AppTheme.pagePadding)
                     .padding(.bottom, vm.isBatchMode ? 110 : AppTheme.scrollBottomInset)
-                }
-                .contentMargins(.top, 54, for: .scrollContent)
-                .contentMargins(.top, 54, for: .scrollIndicators)
-                .refreshable {
-                    openSwipeDriveId = nil
-                    await vm.refresh(api: appState.apiClient)
                 }
 
                 // Sticky floating glass header

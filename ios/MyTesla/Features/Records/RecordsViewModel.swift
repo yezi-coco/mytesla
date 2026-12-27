@@ -126,12 +126,14 @@ final class RecordsViewModel: ObservableObject {
         prefetchTriggerId = items.isEmpty ? nil : items[max(0, items.count - 3)].id
     }
 
-    func loadAll(api: APIClient, allowBackfill: Bool = true, showInitialSpinner: Bool = true) async {
+    @discardableResult
+    func loadAll(api: APIClient, allowBackfill: Bool = true, showInitialSpinner: Bool = true) async -> Bool {
         if showInitialSpinner || items.isEmpty {
             isLoading = true
         }
         errorMessage = nil
         currentPage = 1
+        var succeeded = false
 
         if !api.isDemoMode && items.isEmpty {
             if let cached: [TimelineItem] = await LocalDiskCache.shared.load([TimelineItem].self, key: "timeline_default") {
@@ -161,6 +163,7 @@ final class RecordsViewModel: ObservableObject {
             self.recentCharge = recentRes.charge
             self.items = timelineRes.items
             self.hasMore = timelineRes.hasMore
+            succeeded = true
             if !api.isDemoMode && !hasActiveFilter {
                 await LocalDiskCache.shared.save(timelineRes.items, key: "timeline_default")
                 await LocalDiskCache.shared.save(
@@ -175,24 +178,28 @@ final class RecordsViewModel: ObservableObject {
             self.errorMessage = error.localizedDescription
         }
         isLoading = false
+        return succeeded
     }
 
-    /// Cancellation-safe pull-to-refresh that keeps the loading indicator visible until completion.
-    func refresh(api: APIClient) async {
-        guard !isRefreshing else { return }
+    /// Cancellation-safe pull-to-refresh returning an explicit user-facing outcome.
+    func refresh(api: APIClient) async -> RefreshOutcome {
+        guard !isRefreshing else { return .success("正在刷新") }
         isRefreshing = true
         defer { isRefreshing = false }
 
-        let start = Date()
-        await Task { @MainActor in
+        let previousIds = Set(items.map(\.id))
+        let ok = await Task { @MainActor in
             await self.loadAll(api: api, allowBackfill: true, showInitialSpinner: false)
         }.value
 
-        let elapsed = Date().timeIntervalSince(start)
-        if elapsed < 0.35 {
-            let remainingNs = UInt64((0.35 - elapsed) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: remainingNs)
+        guard ok else {
+            return .failure("刷新失败 · 点此重试")
         }
+        let addedCount = previousIds.isEmpty ? 0 : items.filter { !previousIds.contains($0.id) }.count
+        if addedCount > 0 {
+            return .success("已更新 · 新增 \(addedCount) 条")
+        }
+        return .success("已更新 · 已是最新")
     }
 
     func loadMore(api: APIClient) async {

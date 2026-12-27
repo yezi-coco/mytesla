@@ -20,6 +20,7 @@
 		E4DFA5E0E3AEA374D209EE83 /* LocalDiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03907163E86C18DD527D3066 /* LocalDiskCache.swift */; };
 		D6B225E401F3F6A96B887FBF /* AppTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6DEEB5A02C1421A378C300 /* AppTypography.swift */; };
 		3449B21B7B86E3F59460DCDC /* GlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38FBE4765794B94B17DE0885 /* GlassComponents.swift */; };
+		95F8F44DE4C012F0392F572A /* PullToRefreshScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D7F7ABCBFEB9A501172C2CE /* PullToRefreshScrollView.swift */; };
 		4C576D3B1FF9D7E826894852 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883CF3320AF1413FF9C55BD6 /* Theme.swift */; };
 		33EC8760AC433AC275959937 /* CoordTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F39CD917AD3364C31167648 /* CoordTransform.swift */; };
 		8827D498E209EEC70ADC3C69 /* ReverseGeocoderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4589FD7B5671193B1A20C4 /* ReverseGeocoderService.swift */; };
@@ -78,6 +79,7 @@
 		03907163E86C18DD527D3066 /* LocalDiskCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocalDiskCache.swift"; sourceTree = "<group>"; };
 		3C6DEEB5A02C1421A378C300 /* AppTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppTypography.swift"; sourceTree = "<group>"; };
 		38FBE4765794B94B17DE0885 /* GlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassComponents.swift"; sourceTree = "<group>"; };
+		3D7F7ABCBFEB9A501172C2CE /* PullToRefreshScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PullToRefreshScrollView.swift"; sourceTree = "<group>"; };
 		883CF3320AF1413FF9C55BD6 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme.swift"; sourceTree = "<group>"; };
 		0F39CD917AD3364C31167648 /* CoordTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoordTransform.swift"; sourceTree = "<group>"; };
 		AF4589FD7B5671193B1A20C4 /* ReverseGeocoderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReverseGeocoderService.swift"; sourceTree = "<group>"; };
@@ -217,6 +219,7 @@
 			children = (
 				3C6DEEB5A02C1421A378C300 /* AppTypography.swift */,
 				38FBE4765794B94B17DE0885 /* GlassComponents.swift */,
+				3D7F7ABCBFEB9A501172C2CE /* PullToRefreshScrollView.swift */,
 				883CF3320AF1413FF9C55BD6 /* Theme.swift */,
 			);
 			path = "DesignSystem";
@@ -400,6 +403,7 @@
 				E4DFA5E0E3AEA374D209EE83 /* LocalDiskCache.swift in Sources */,
 				D6B225E401F3F6A96B887FBF /* AppTypography.swift in Sources */,
 				3449B21B7B86E3F59460DCDC /* GlassComponents.swift in Sources */,
+				95F8F44DE4C012F0392F572A /* PullToRefreshScrollView.swift in Sources */,
 				4C576D3B1FF9D7E826894852 /* Theme.swift in Sources */,
 				33EC8760AC433AC275959937 /* CoordTransform.swift in Sources */,
 				8827D498E209EEC70ADC3C69 /* ReverseGeocoderService.swift in Sources */,
