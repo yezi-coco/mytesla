@@ -49,10 +49,11 @@ async def get_global_avg_price(pool: asyncpg.Pool, car_id: int) -> Optional[floa
         """
         SELECT
             SUM(cost) AS total_cost,
-            SUM(charge_energy_used) AS total_energy
+            SUM(COALESCE(charge_energy_used, charge_energy_added)) AS total_energy
         FROM charging_processes
         WHERE car_id = $1 AND cost IS NOT NULL AND cost >= 0
-          AND charge_energy_used IS NOT NULL AND charge_energy_used > 0
+          AND COALESCE(charge_energy_used, charge_energy_added) IS NOT NULL
+          AND COALESCE(charge_energy_used, charge_energy_added) > 0
         """,
         car_id,
     )

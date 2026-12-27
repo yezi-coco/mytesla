@@ -17,6 +17,7 @@ from app.services.repository import (
     auto_classify_commute_drives,
     compute_and_store_charge_tou_cost,
     load_activity_windows,
+    local_tz,
     parse_tariff_slots,
     to_utc_naive,
 )
@@ -57,23 +58,44 @@ class GeofenceParkingSweeper:
     async def sweep_once(self) -> int:
         """Scan recently completed/ongoing parkings, completed charges & recent drives (last 48h)."""
         settled_count = 0
-        settled_count += await self._sweep_parking_geofences()
+        settled_count += await self._sweep_parking_geofences(lookback_days=2)
         settled_count += await self._sweep_charging_station_rules()
         settled_count += await self._sweep_commute_drives()
         return settled_count
+
+    async def sweep_parking_geofences_window(
+        self,
+        lookback_days: int = 30,
+        reset_geofence_id: Optional[int] = None,
+    ) -> int:
+        """Recalculate non-manual geofence parking records over a wider window (e.g. after rule edit)."""
+        if reset_geofence_id is not None:
+            since = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+            await self._pool.execute(
+                """
+                DELETE FROM app_parking_records
+                WHERE geofence_id = $1
+                  AND is_manual = FALSE
+                  AND start_date >= $2
+                """,
+                int(reset_geofence_id),
+                since,
+            )
+        return await self._sweep_parking_geofences(lookback_days=lookback_days)
 
     async def _sweep_commute_drives(self) -> int:
         since = datetime.now(timezone.utc) - timedelta(hours=48)
         return await auto_classify_commute_drives(self._pool, since_utc=since)
 
-    async def _sweep_parking_geofences(self) -> int:
+    async def _sweep_parking_geofences(self, lookback_days: int = 2) -> int:
         fences = await self._pool.fetch("SELECT * FROM app_parking_geofences ORDER BY id ASC")
         if not fences:
             return 0
 
         cars = await self._pool.fetch("SELECT id FROM cars ORDER BY id ASC")
         now = datetime.now(timezone.utc)
-        since = now - timedelta(hours=48)
+        since = now - timedelta(days=max(1, lookback_days))
+        tz = local_tz()
         settled_count = 0
 
         for car_row in cars:
@@ -86,6 +108,7 @@ class GeofenceParkingSweeper:
                 min_duration_min=settings.min_parking_minutes,
                 include_ongoing=True,
             )
+            windows.sort(key=lambda w: w.start_date)
 
             for w in windows:
                 if w.latitude is None or w.longitude is None:
@@ -115,19 +138,28 @@ class GeofenceParkingSweeper:
                     rate_per_unit=float(best_fence["rate_per_unit"]),
                     fixed_fee=float(best_fence["fixed_fee"]),
                     cap_fee=float(best_fence["cap_fee"]),
+                    daily_fee=float(best_fence["daily_fee"] if "daily_fee" in best_fence and best_fence["daily_fee"] is not None else 0.0),
                     monthly_fee=float(best_fence["monthly_fee"]),
                 )
 
-                # For ongoing parking, only pre-record monthly-fee geofences so monthly stats stay accurate
-                if w.is_ongoing and rule.monthly_fee <= 0:
-                    continue
+                # For ongoing parking, pre-record monthly-fee or daily-fee (once past free_minutes)
+                if w.is_ongoing:
+                    if rule.monthly_fee > 0:
+                        pass
+                    elif rule.daily_fee > 0 and (rule.free_minutes == 0 or w.duration_min >= rule.free_minutes):
+                        pass
+                    else:
+                        continue
 
-                month_start = w.start_date.astimezone(timezone.utc).replace(
-                    day=1, hour=0, minute=0, second=0, microsecond=0
-                )
-                is_first = True
+                local_start = w.start_date.astimezone(tz)
+                fence_id = int(best_fence["id"])
+
+                is_first_in_month = True
                 if rule.monthly_fee > 0:
-                    other_count = await self._pool.fetchval(
+                    month_start_utc = local_start.replace(
+                        day=1, hour=0, minute=0, second=0, microsecond=0
+                    ).astimezone(timezone.utc)
+                    other_month_count = await self._pool.fetchval(
                         """
                         SELECT COUNT(*) FROM app_parking_records
                         WHERE car_id = $1 AND geofence_id = $2
@@ -135,14 +167,40 @@ class GeofenceParkingSweeper:
                           AND parking_key <> $5
                         """,
                         car_id,
-                        int(best_fence["id"]),
-                        month_start,
+                        fence_id,
+                        month_start_utc,
                         w.start_date,
                         w.parking_key,
                     )
-                    is_first = int(other_count or 0) == 0
+                    is_first_in_month = int(other_month_count or 0) == 0
 
-                fee = calculate_parking_fee(w.duration_min, rule, is_first_in_month=is_first)
+                is_first_in_day = True
+                if rule.monthly_fee <= 0 and rule.daily_fee > 0:
+                    local_day_start = local_start.replace(hour=0, minute=0, second=0, microsecond=0)
+                    day_start_utc = local_day_start.astimezone(timezone.utc)
+                    day_end_utc = (local_day_start + timedelta(days=1)).astimezone(timezone.utc)
+                    other_charged_day_count = await self._pool.fetchval(
+                        """
+                        SELECT COUNT(*) FROM app_parking_records
+                        WHERE car_id = $1 AND geofence_id = $2
+                          AND start_date >= $3 AND start_date < $4
+                          AND parking_key <> $5
+                          AND fee_amount > 0
+                        """,
+                        car_id,
+                        fence_id,
+                        day_start_utc,
+                        day_end_utc,
+                        w.parking_key,
+                    )
+                    is_first_in_day = int(other_charged_day_count or 0) == 0
+
+                fee = calculate_parking_fee(
+                    w.duration_min,
+                    rule,
+                    is_first_in_month=is_first_in_month,
+                    is_first_in_day=is_first_in_day,
+                )
 
                 await self._pool.execute(
                     """
@@ -164,7 +222,7 @@ class GeofenceParkingSweeper:
                     w.latitude,
                     w.longitude,
                     fee,
-                    int(best_fence["id"]),
+                    fence_id,
                 )
                 settled_count += 1
 

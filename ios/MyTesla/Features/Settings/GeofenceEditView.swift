@@ -14,13 +14,22 @@ struct GeofenceEditView: View {
     @State private var radiusM: Double = 300
     @State private var recenterTrigger: Int = 0
 
-    // 6 parking fee rules ONLY (NO notifications, NO charging price history!)
+    private enum BillingMode: String, CaseIterable, Identifiable {
+        case perSession = "按次计费"
+        case daily = "按天定额"
+        case monthly = "包月计费"
+        var id: String { rawValue }
+    }
+
+    // Parking fee rules (NO notifications, NO charging price history!)
+    @State private var billingMode: BillingMode = .perSession
     @State private var freeMinutes: String = "0"
     @State private var unitMinutes: String = "60"
     @State private var ratePerUnit: String = "5"
     @State private var fixedFee: String = "0"
     @State private var capFee: String = "0"
-    @State private var monthlyFee: String = "0"
+    @State private var dailyFee: String = "15"
+    @State private var monthlyFee: String = "200"
 
     @State private var searchText: String = ""
     @State private var isSaving = false
@@ -102,7 +111,7 @@ struct GeofenceEditView: View {
                 }
                 .appCard(padding: 14)
 
-                // 6 Parking fee rules
+                // 3-mode Parking fee rules
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("停车费规则")
@@ -114,22 +123,45 @@ struct GeofenceEditView: View {
                             .foregroundStyle(AppTheme.textSecondary)
                     }
 
-                    ruleField(label: "免费时长", unit: "分钟", text: $freeMinutes, keyboard: .numberPad)
-                    Divider()
-                    ruleField(label: "计费周期", unit: "分钟", text: $unitMinutes, keyboard: .numberPad)
-                    Divider()
-                    ruleField(label: "每周期费用", unit: "元", text: $ratePerUnit, keyboard: .decimalPad)
-                    Divider()
-                    ruleField(label: "固定费用", unit: "元", text: $fixedFee, keyboard: .decimalPad)
-                    Divider()
-                    ruleField(label: "单次封顶费用", unit: "元", text: $capFee, keyboard: .decimalPad)
-                    Divider()
-                    ruleField(label: "包月费用（>0 优先）", unit: "元/月", text: $monthlyFee, keyboard: .decimalPad)
+                    Picker("计费方式", selection: $billingMode) {
+                        ForEach(BillingMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
 
-                    Text("说明：包月费用大于 0 时仅当月首次驻车计费；超过免费时长后按 固定费用 + ceil(时长/周期) × 每周期费用 计算，并受封顶限制。")
-                        .appFont(size: 11.5)
-                        .foregroundStyle(AppTheme.textTertiary)
-                        .padding(.top, 2)
+                    switch billingMode {
+                    case .perSession:
+                        ruleField(label: "免费时长", unit: "分钟", text: $freeMinutes, keyboard: .numberPad)
+                        Divider()
+                        ruleField(label: "计费周期", unit: "分钟", text: $unitMinutes, keyboard: .numberPad)
+                        Divider()
+                        ruleField(label: "每周期费用", unit: "元", text: $ratePerUnit, keyboard: .decimalPad)
+                        Divider()
+                        ruleField(label: "固定费用", unit: "元", text: $fixedFee, keyboard: .decimalPad)
+                        Divider()
+                        ruleField(label: "单次封顶费用", unit: "元", text: $capFee, keyboard: .decimalPad)
+                        Text("说明：超过免费时长后按 固定费用 + ceil(时长/周期) × 每周期费用 计算，并受封顶限制。")
+                            .appFont(size: 11.5)
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .padding(.top, 2)
+
+                    case .daily:
+                        ruleField(label: "每日费用", unit: "元/天", text: $dailyFee, keyboard: .decimalPad)
+                        Divider()
+                        ruleField(label: "免费时长（可选）", unit: "分钟", text: $freeMinutes, keyboard: .numberPad)
+                        Text("说明：同一自然日内（00:00–23:59）不限进出次数与时长，仅首次超过免费时长的驻车计费，当日后续进出自动显示「当日已计」。免费时长填 0 表示只要当天有进出即收费。")
+                            .appFont(size: 11.5)
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .padding(.top, 2)
+
+                    case .monthly:
+                        ruleField(label: "包月费用", unit: "元/月", text: $monthlyFee, keyboard: .decimalPad)
+                        Text("说明：记录时间轴显示「包月」；统计页按实际覆盖天数自动日摊销，避免刚建库或短周期单公里成本虚高。")
+                            .appFont(size: 11.5)
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .padding(.top, 2)
+                    }
                 }
                 .appCard(padding: 14)
 
@@ -189,7 +221,15 @@ struct GeofenceEditView: View {
                 ratePerUnit = String(format: "%.2f", g.ratePerUnit)
                 fixedFee = String(format: "%.2f", g.fixedFee)
                 capFee = String(format: "%.2f", g.capFee)
-                monthlyFee = String(format: "%.2f", g.monthlyFee)
+                dailyFee = g.dailyFee > 0 ? String(format: "%.2f", g.dailyFee) : "15"
+                monthlyFee = g.monthlyFee > 0 ? String(format: "%.2f", g.monthlyFee) : "200"
+                if g.monthlyFee > 0 {
+                    billingMode = .monthly
+                } else if g.dailyFee > 0 {
+                    billingMode = .daily
+                } else {
+                    billingMode = .perSession
+                }
                 recenterTrigger += 1
             }
         }
@@ -247,12 +287,13 @@ struct GeofenceEditView: View {
             latitude: wgs.latitude,
             longitude: wgs.longitude,
             radiusM: max(50, min(1000, Int(radiusM.rounded()))),
-            freeMinutes: max(0, Int(freeMinutes) ?? 0),
+            freeMinutes: billingMode == .monthly ? 0 : max(0, Int(freeMinutes) ?? 0),
             unitMinutes: max(1, Int(unitMinutes) ?? 60),
-            ratePerUnit: max(0, Double(ratePerUnit) ?? 0),
-            fixedFee: max(0, Double(fixedFee) ?? 0),
-            capFee: max(0, Double(capFee) ?? 0),
-            monthlyFee: max(0, Double(monthlyFee) ?? 0)
+            ratePerUnit: billingMode == .perSession ? max(0, Double(ratePerUnit) ?? 0) : 0,
+            fixedFee: billingMode == .perSession ? max(0, Double(fixedFee) ?? 0) : 0,
+            capFee: billingMode == .perSession ? max(0, Double(capFee) ?? 0) : 0,
+            dailyFee: billingMode == .daily ? max(0, Double(dailyFee) ?? 0) : 0,
+            monthlyFee: billingMode == .monthly ? max(0, Double(monthlyFee) ?? 0) : 0
         )
         do {
             if let g = existing {
@@ -260,6 +301,8 @@ struct GeofenceEditView: View {
             } else {
                 _ = try await appState.apiClient.createGeofence(payload)
             }
+            appState.notifyRecordsChanged()
+            appState.notifyStatsChanged()
             onChanged()
             dismiss()
         } catch {

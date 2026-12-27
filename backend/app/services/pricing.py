@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import calendar
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from zoneinfo import ZoneInfo
 
@@ -19,6 +20,7 @@ class ParkingFeeRule:
     rate_per_unit: float = 0.0
     fixed_fee: float = 0.0
     cap_fee: float = 0.0
+    daily_fee: float = 0.0
     monthly_fee: float = 0.0
 
 
@@ -124,11 +126,13 @@ def resolve_parking_fee_state(
     fee_row: Optional[Dict[str, Any]],
     matched_fence: Optional[Dict[str, Any]],
     free_threshold_min: float = DEFAULT_FREE_PARKING_MIN,
+    daily_already_charged: bool = False,
 ) -> Tuple[str, float, bool, Optional[int], Optional[str], Optional[float]]:
     """Resolve parking fee display status and amount.
 
     Returns (fee_status, fee_amount, is_manual, geofence_id, geofence_name, monthly_fee).
-    fee_status in: 'manual' | 'monthly' | 'geofence_ongoing' | 'geofence_settled' | 'free_short' | 'pending'.
+    fee_status in: 'manual' | 'monthly' | 'daily_charged' | 'daily_included' |
+                   'geofence_ongoing' | 'geofence_settled' | 'free_short' | 'pending'.
     """
     fence_id = int(matched_fence["id"]) if matched_fence is not None else (
         int(fee_row["geofence_id"]) if (fee_row and fee_row.get("geofence_id") is not None) else None
@@ -151,12 +155,31 @@ def resolve_parking_fee_state(
             monthly_fee,
         )
 
-    # 2. Monthly-fee geofence (both ongoing and completed show '包月计费')
+    # 2. Monthly-fee geofence (both ongoing and completed show '包月')
     if matched_fence is not None and monthly_fee is not None and monthly_fee > 0:
         amount = round(float(fee_row.get("fee_amount") or 0.0), 2) if fee_row else 0.0
         return ("monthly", amount, False, fence_id, fence_name, monthly_fee)
 
-    # 3. Non-monthly geofence
+    # 2.5 Daily flat-fee geofence (natural day deduplication)
+    if matched_fence is not None and float(matched_fence.get("daily_fee") or 0.0) > 0:
+        daily_fee = round(float(matched_fence.get("daily_fee") or 0.0), 2)
+        free_minutes = int(matched_fence.get("free_minutes") or 0)
+        if not is_ongoing and duration_min <= free_minutes:
+            return ("free_short", 0.0, False, fence_id, fence_name, None)
+        if is_ongoing and free_minutes > 0 and duration_min < free_minutes:
+            return ("geofence_ongoing", 0.0, False, fence_id, fence_name, None)
+        if fee_row is not None:
+            settled = round(float(fee_row.get("fee_amount") or 0.0), 2)
+            if settled > 0:
+                return ("daily_charged", settled, False, fence_id, fence_name, None)
+            if daily_already_charged:
+                return ("daily_included", 0.0, False, fence_id, fence_name, None)
+            return ("free_short", 0.0, False, fence_id, fence_name, None)
+        if daily_already_charged:
+            return ("daily_included", 0.0, False, fence_id, fence_name, None)
+        return ("daily_charged", daily_fee, False, fence_id, fence_name, None)
+
+    # 3. Per-session geofence
     if matched_fence is not None:
         if is_ongoing:
             return ("geofence_ongoing", 0.0, False, fence_id, fence_name, None)
@@ -169,6 +192,7 @@ def resolve_parking_fee_state(
                 rate_per_unit=float(matched_fence.get("rate_per_unit") or 0.0),
                 fixed_fee=float(matched_fence.get("fixed_fee") or 0.0),
                 cap_fee=float(matched_fence.get("cap_fee") or 0.0),
+                daily_fee=0.0,
                 monthly_fee=0.0,
             )
             settled = calculate_parking_fee(duration_min, rule, is_first_in_month=False)
@@ -184,13 +208,15 @@ def calculate_parking_fee(
     duration_min: float,
     rule: ParkingFeeRule,
     is_first_in_month: bool = True,
+    is_first_in_day: bool = True,
 ) -> float:
-    """Calculate parking fee strictly following the 6-field geofence rule.
+    """Calculate parking fee strictly following the geofence rule.
 
     Priority:
-    1. If monthly_fee > 0: charged once on the first parking of each calendar month.
+    1. If monthly_fee > 0: charged once on the first parking of each local calendar month.
     2. Else if duration_min <= free_minutes: free (0.00).
-    3. Else: ceil(full_duration_min / unit_minutes) * rate_per_unit + fixed_fee,
+    3. Else if daily_fee > 0: charged once on the first valid parking of each local calendar day.
+    4. Else: ceil(full_duration_min / unit_minutes) * rate_per_unit + fixed_fee,
        capped at cap_fee if cap_fee > 0.
     """
     if rule.monthly_fee > 0:
@@ -199,12 +225,54 @@ def calculate_parking_fee(
     if duration_min <= max(0, rule.free_minutes):
         return 0.0
 
+    if rule.daily_fee > 0:
+        return round(float(rule.daily_fee), 2) if is_first_in_day else 0.0
+
     unit = max(1, int(rule.unit_minutes))
     periods = math.ceil(duration_min / unit)
     fee = float(rule.fixed_fee) + periods * float(rule.rate_per_unit)
     if rule.cap_fee > 0:
         fee = min(fee, float(rule.cap_fee))
     return round(max(0.0, fee), 2)
+
+
+def compute_prorated_monthly_parking_fee(
+    monthly_fees: Sequence[float],
+    window_start_utc: Optional[datetime],
+    window_end_utc: Optional[datetime],
+    first_data_utc: Optional[datetime],
+    now_utc: datetime,
+    tz: ZoneInfo,
+) -> float:
+    """Prorate monthly geofence fees over effective covered calendar days.
+
+    Effective range is [max(window_start, first_data_date), min(window_end, today)] in local tz,
+    each month prorated by covered_days / days_in_month.
+    """
+    active_monthly_total = sum(float(f) for f in monthly_fees if f and float(f) > 0)
+    if active_monthly_total <= 0 or first_data_utc is None:
+        return 0.0
+    first_day = first_data_utc.astimezone(tz).date()
+    now_day = now_utc.astimezone(tz).date()
+    start_day = max(window_start_utc.astimezone(tz).date(), first_day) if window_start_utc is not None else first_day
+    end_day = min(window_end_utc.astimezone(tz).date(), now_day) if window_end_utc is not None else now_day
+    if end_day < start_day:
+        return 0.0
+
+    total = 0.0
+    cur_y, cur_m = start_day.year, start_day.month
+    while (cur_y, cur_m) <= (end_day.year, end_day.month):
+        days_in_month = calendar.monthrange(cur_y, cur_m)[1]
+        m_start = max(start_day, date(cur_y, cur_m, 1))
+        m_end = min(end_day, date(cur_y, cur_m, days_in_month))
+        covered_days = (m_end - m_start).days + 1
+        total += active_monthly_total * (covered_days / float(days_in_month))
+        if cur_m == 12:
+            cur_y += 1
+            cur_m = 1
+        else:
+            cur_m += 1
+    return round(total, 2)
 
 
 def compute_weighted_avg_price(

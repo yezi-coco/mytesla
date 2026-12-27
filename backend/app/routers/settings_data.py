@@ -130,6 +130,7 @@ async def list_geofences() -> List[GeofenceItem]:
             rate_per_unit=float(r["rate_per_unit"]),
             fixed_fee=float(r["fixed_fee"]),
             cap_fee=float(r["cap_fee"]),
+            daily_fee=float(r["daily_fee"] if r["daily_fee"] is not None else 0.0),
             monthly_fee=float(r["monthly_fee"]),
             created_at=r["created_at"],
             updated_at=r["updated_at"],
@@ -144,8 +145,8 @@ async def create_geofence(request: Request, payload: GeofencePayload) -> Geofenc
         """
         INSERT INTO app_parking_geofences (
             name, latitude, longitude, radius_m,
-            free_minutes, unit_minutes, rate_per_unit, fixed_fee, cap_fee, monthly_fee
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+            free_minutes, unit_minutes, rate_per_unit, fixed_fee, cap_fee, daily_fee, monthly_fee
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
         RETURNING *
         """,
         payload.name,
@@ -157,10 +158,16 @@ async def create_geofence(request: Request, payload: GeofencePayload) -> Geofenc
         payload.rate_per_unit,
         payload.fixed_fee,
         payload.cap_fee,
+        payload.daily_fee,
         payload.monthly_fee,
     )
     if getattr(request.app.state, "sweeper", None) is not None:
-        asyncio.create_task(request.app.state.sweeper.sweep_once())
+        asyncio.create_task(
+            request.app.state.sweeper.sweep_parking_geofences_window(
+                lookback_days=30,
+                reset_geofence_id=int(r["id"]),
+            )
+        )
     return GeofenceItem(
         id=int(r["id"]),
         name=r["name"],
@@ -172,6 +179,7 @@ async def create_geofence(request: Request, payload: GeofencePayload) -> Geofenc
         rate_per_unit=float(r["rate_per_unit"]),
         fixed_fee=float(r["fixed_fee"]),
         cap_fee=float(r["cap_fee"]),
+        daily_fee=float(r["daily_fee"] if r["daily_fee"] is not None else 0.0),
         monthly_fee=float(r["monthly_fee"]),
         created_at=r["created_at"],
         updated_at=r["updated_at"],
@@ -185,8 +193,8 @@ async def update_geofence(request: Request, geofence_id: int, payload: GeofenceP
         UPDATE app_parking_geofences SET
             name=$1, latitude=$2, longitude=$3, radius_m=$4,
             free_minutes=$5, unit_minutes=$6, rate_per_unit=$7,
-            fixed_fee=$8, cap_fee=$9, monthly_fee=$10, updated_at=NOW()
-        WHERE id=$11
+            fixed_fee=$8, cap_fee=$9, daily_fee=$10, monthly_fee=$11, updated_at=NOW()
+        WHERE id=$12
         RETURNING *
         """,
         payload.name,
@@ -198,13 +206,19 @@ async def update_geofence(request: Request, geofence_id: int, payload: GeofenceP
         payload.rate_per_unit,
         payload.fixed_fee,
         payload.cap_fee,
+        payload.daily_fee,
         payload.monthly_fee,
         geofence_id,
     )
     if not r:
         raise HTTPException(status_code=404, detail="Geofence not found")
     if getattr(request.app.state, "sweeper", None) is not None:
-        asyncio.create_task(request.app.state.sweeper.sweep_once())
+        asyncio.create_task(
+            request.app.state.sweeper.sweep_parking_geofences_window(
+                lookback_days=30,
+                reset_geofence_id=int(r["id"]),
+            )
+        )
     return GeofenceItem(
         id=int(r["id"]),
         name=r["name"],
@@ -216,6 +230,7 @@ async def update_geofence(request: Request, geofence_id: int, payload: GeofenceP
         rate_per_unit=float(r["rate_per_unit"]),
         fixed_fee=float(r["fixed_fee"]),
         cap_fee=float(r["cap_fee"]),
+        daily_fee=float(r["daily_fee"] if r["daily_fee"] is not None else 0.0),
         monthly_fee=float(r["monthly_fee"]),
         created_at=r["created_at"],
         updated_at=r["updated_at"],

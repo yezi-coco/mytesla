@@ -10,7 +10,11 @@ from app.config import settings
 from app.db import db
 from app.services.analytics import compute_category_breakdown
 from app.services.parking import derive_parking_windows
-from app.services.pricing import compute_estimated_vehicle_cost, compute_weighted_avg_price
+from app.services.pricing import (
+    compute_estimated_vehicle_cost,
+    compute_prorated_monthly_parking_fee,
+    compute_weighted_avg_price,
+)
 from app.services.repository import (
     get_car_efficiency,
     get_global_avg_price,
@@ -135,18 +139,46 @@ async def get_stats_summary(
         park_total_hours += p.duration_min / 60.0
         if p.start_rated_range_km is not None and p.end_rated_range_km is not None:
             park_loss_km += max(0.0, p.start_rated_range_km - p.end_rated_range_km)
-    daily_park_loss_km = round(park_loss_km / (park_total_hours / 24.0), 1) if park_total_hours >= 1.0 else 0.0
+    daily_park_loss_km = round(park_loss_km / (park_total_hours / 24.0), 1) if park_total_hours >= 12.0 else None
+
+    # First data timestamp for prorating monthly parking fees accurately (prevents day-1 spikes)
+    first_drive_dt = to_utc_aware(
+        await db.pool.fetchval("SELECT MIN(start_date) FROM drives WHERE car_id = $1", cid)
+    )
+    first_charge_dt = to_utc_aware(
+        await db.pool.fetchval("SELECT MIN(start_date) FROM charging_processes WHERE car_id = $1", cid)
+    )
+    first_data_candidates = [dt for dt in (first_drive_dt, first_charge_dt) if dt is not None]
+    first_data_dt = min(first_data_candidates) if first_data_candidates else None
+
+    monthly_rows = await db.pool.fetch(
+        "SELECT monthly_fee FROM app_parking_geofences WHERE monthly_fee > 0"
+    )
+    prorated_monthly_fee = compute_prorated_monthly_parking_fee(
+        [float(r["monthly_fee"]) for r in monthly_rows],
+        window_start_utc=s_dt,
+        window_end_utc=e_dt,
+        first_data_utc=first_data_dt,
+        now_utc=now,
+        tz=local_tz(),
+    )
 
     pf_params: List[Any] = [cid]
-    pf_where = ["car_id = $1"]
+    pf_where = ["pr.car_id = $1"]
     if s_dt is not None:
         pf_params.append(to_utc_aware(s_dt))
-        pf_where.append(f"start_date >= ${len(pf_params)}")
+        pf_where.append(f"pr.start_date >= ${len(pf_params)}")
     if e_dt is not None:
         pf_params.append(to_utc_aware(e_dt))
-        pf_where.append(f"start_date <= ${len(pf_params)}")
-    park_fee_sum = await db.pool.fetchval(
-        f"SELECT SUM(fee_amount) FROM app_parking_records WHERE {' AND '.join(pf_where)}",
+        pf_where.append(f"pr.start_date <= ${len(pf_params)}")
+    non_monthly_park_fee_sum = await db.pool.fetchval(
+        f"""
+        SELECT SUM(pr.fee_amount)
+        FROM app_parking_records pr
+        LEFT JOIN app_parking_geofences g ON g.id = pr.geofence_id
+        WHERE {' AND '.join(pf_where)}
+          AND (pr.is_manual = TRUE OR g.id IS NULL OR COALESCE(g.monthly_fee, 0) <= 0)
+        """,
         *pf_params,
     )
     cpf_params: List[Any] = [cid]
@@ -166,7 +198,11 @@ async def get_stats_summary(
         """,
         *cpf_params,
     )
-    combined_park_fee = float(park_fee_sum or 0.0) + float(charge_park_fee_sum or 0.0)
+    combined_park_fee = (
+        prorated_monthly_fee
+        + float(non_monthly_park_fee_sum or 0.0)
+        + float(charge_park_fee_sum or 0.0)
+    )
     parking_fee_total = round(combined_park_fee, 2) if combined_park_fee > 0 else None
 
     # Charging stats in period
@@ -183,7 +219,11 @@ async def get_stats_summary(
         SELECT
             COUNT(*) AS charge_count,
             SUM(cp.charge_energy_added) AS energy_added,
-            SUM(cp.charge_energy_used) AS energy_used,
+            SUM(cp.cost) FILTER (WHERE cp.cost IS NOT NULL AND cp.cost >= 0) AS costed_total_cost,
+            SUM(COALESCE(cp.charge_energy_used, cp.charge_energy_added)) FILTER (
+                WHERE cp.cost IS NOT NULL AND cp.cost >= 0
+                  AND COALESCE(cp.charge_energy_used, cp.charge_energy_added) > 0
+            ) AS costed_energy_used,
             SUM(cp.cost) AS total_cost,
             COALESCE(SUM(cp.duration_min), 0) AS total_charge_duration_min,
             COUNT(*) FILTER (
@@ -205,25 +245,28 @@ async def get_stats_summary(
     )
     charge_count = int(c_row["charge_count"] or 0)
     charge_energy_added = round(float(c_row["energy_added"]), 1) if c_row["energy_added"] is not None else None
-    charge_energy_used = float(c_row["energy_used"]) if c_row["energy_used"] is not None else None
+    costed_total_cost = float(c_row["costed_total_cost"]) if c_row["costed_total_cost"] is not None else None
+    costed_energy_used = float(c_row["costed_energy_used"]) if c_row["costed_energy_used"] is not None else None
     charge_cost = round(float(c_row["total_cost"]), 2) if c_row["total_cost"] is not None else None
     charge_duration_min = round(float(c_row["total_charge_duration_min"] or 0.0), 1) if charge_count > 0 else None
     dc_charge_count = int(c_row["dc_charge_count"] or 0)
     ac_charge_count = int(c_row["ac_charge_count"] or 0)
     dc_charge_pct = int(round(dc_charge_count * 100.0 / charge_count)) if charge_count > 0 else None
-    period_avg_price = compute_weighted_avg_price(charge_cost, charge_energy_used) or global_avg_price
+    period_avg_price = compute_weighted_avg_price(costed_total_cost, costed_energy_used) or global_avg_price
 
-    # Estimated vehicle cost (Audit #11: returns None only when both energy cost & parking fee absent)
+    # Accrual-basis estimated cost & cost-per-km (Option 2A + 3A):
+    # consumed energy = driving energy + parking vampire energy loss
+    park_energy_loss_kwh = park_loss_km * eff
+    consumed_energy_kwh = total_energy_kwh + park_energy_loss_kwh
+    effective_avg_price = period_avg_price or global_avg_price
     estimated_cost = compute_estimated_vehicle_cost(
-        drive_energy_kwh=total_energy_kwh,
-        avg_price=global_avg_price,
+        drive_energy_kwh=consumed_energy_kwh,
+        avg_price=effective_avg_price,
         parking_fee_total=parking_fee_total,
     )
 
-    total_actual_spend = (charge_cost or 0.0) + (parking_fee_total or 0.0)
-    has_actual_spend = total_dist > 0 and (charge_cost is not None or parking_fee_total is not None)
-    cost_per_100km = round(total_actual_spend / total_dist * 100.0, 2) if has_actual_spend else None
-    cost_per_km = round(total_actual_spend / total_dist, 2) if has_actual_spend else None
+    cost_per_100km = round(estimated_cost / total_dist * 100.0, 2) if (estimated_cost is not None and total_dist > 0) else None
+    cost_per_km = round(estimated_cost / total_dist, 2) if (estimated_cost is not None and total_dist > 0) else None
 
     return {
         "period": period,
