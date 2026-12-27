@@ -345,7 +345,7 @@ final class APIClient: @unchecked Sendable {
                         id: id, name: payload.name, latitude: payload.latitude, longitude: payload.longitude,
                         radiusM: payload.radiusM, freeMinutes: payload.freeMinutes, unitMinutes: payload.unitMinutes,
                         ratePerUnit: payload.ratePerUnit, fixedFee: payload.fixedFee, capFee: payload.capFee,
-                        monthlyFee: payload.monthlyFee, createdAt: nil, updatedAt: nil
+                        dailyFee: payload.dailyFee, monthlyFee: payload.monthlyFee, createdAt: nil, updatedAt: nil
                     )
             }
         }

@@ -309,8 +309,20 @@ async def _fetch_parking_items(
     if station_rules is None:
         station_rules = await load_active_charging_station_rules(db.pool)
 
+    tz = local_tz()
+    chronological = sorted(windows, key=lambda w: w.start_date)
+    charged_daily_days: set[tuple[int, str]] = set()
+    # Pre-seed from already persisted records with fee_amount > 0
+    for w in chronological:
+        fee_row = fee_map.get(w.parking_key)
+        matched_fence = match_parking_geofence(w.latitude, w.longitude, fences)
+        if matched_fence is not None and float(matched_fence.get("daily_fee") or 0.0) > 0:
+            if fee_row is not None and float(fee_row.get("fee_amount") or 0.0) > 0:
+                day_str = w.start_date.astimezone(tz).strftime("%Y-%m-%d")
+                charged_daily_days.add((int(matched_fence["id"]), day_str))
+
     items: List[Dict[str, Any]] = []
-    for w in windows:
+    for w in chronological:
         addr, need_geo, matched_fence = _addr_lookup_with_geofence(cache_map, fences, saved_places, w.latitude, w.longitude, w.address, station_rules)
         range_loss = None
         energy_loss = None
@@ -324,12 +336,23 @@ async def _fetch_parking_items(
             soc_delta = delta if delta != 0 else None
 
         fee_row = fee_map.get(w.parking_key)
+        daily_already_charged = False
+        daily_key: Optional[tuple[int, str]] = None
+        if matched_fence is not None and float(matched_fence.get("daily_fee") or 0.0) > 0:
+            day_str = w.start_date.astimezone(tz).strftime("%Y-%m-%d")
+            daily_key = (int(matched_fence["id"]), day_str)
+            daily_already_charged = daily_key in charged_daily_days
+
         fee_status, fee_amount, is_manual, fence_id, fence_name, monthly_fee = resolve_parking_fee_state(
             duration_min=w.duration_min,
             is_ongoing=w.is_ongoing,
             fee_row=fee_row,
             matched_fence=matched_fence,
+            daily_already_charged=daily_already_charged,
         )
+        if daily_key is not None and fee_status == "daily_charged":
+            charged_daily_days.add(daily_key)
+
         items.append(
             {
                 "type": "parking",

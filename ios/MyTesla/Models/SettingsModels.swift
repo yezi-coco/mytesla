@@ -43,7 +43,34 @@ struct GeofencePayload: Codable, Equatable {
     let ratePerUnit: Double
     let fixedFee: Double
     let capFee: Double
+    let dailyFee: Double
     let monthlyFee: Double
+
+    init(
+        name: String,
+        latitude: Double,
+        longitude: Double,
+        radiusM: Int,
+        freeMinutes: Int,
+        unitMinutes: Int,
+        ratePerUnit: Double,
+        fixedFee: Double,
+        capFee: Double,
+        dailyFee: Double = 0,
+        monthlyFee: Double
+    ) {
+        self.name = name
+        self.latitude = latitude
+        self.longitude = longitude
+        self.radiusM = radiusM
+        self.freeMinutes = freeMinutes
+        self.unitMinutes = unitMinutes
+        self.ratePerUnit = ratePerUnit
+        self.fixedFee = fixedFee
+        self.capFee = capFee
+        self.dailyFee = dailyFee
+        self.monthlyFee = monthlyFee
+    }
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -55,6 +82,7 @@ struct GeofencePayload: Codable, Equatable {
         case ratePerUnit = "rate_per_unit"
         case fixedFee = "fixed_fee"
         case capFee = "cap_fee"
+        case dailyFee = "daily_fee"
         case monthlyFee = "monthly_fee"
     }
 }
@@ -70,9 +98,60 @@ struct GeofenceItem: Codable, Identifiable, Equatable, Hashable {
     let ratePerUnit: Double
     let fixedFee: Double
     let capFee: Double
+    let dailyFee: Double
     let monthlyFee: Double
     let createdAt: String?
     let updatedAt: String?
+
+    init(
+        id: Int,
+        name: String,
+        latitude: Double,
+        longitude: Double,
+        radiusM: Int,
+        freeMinutes: Int,
+        unitMinutes: Int,
+        ratePerUnit: Double,
+        fixedFee: Double,
+        capFee: Double,
+        dailyFee: Double = 0,
+        monthlyFee: Double,
+        createdAt: String?,
+        updatedAt: String?
+    ) {
+        self.id = id
+        self.name = name
+        self.latitude = latitude
+        self.longitude = longitude
+        self.radiusM = radiusM
+        self.freeMinutes = freeMinutes
+        self.unitMinutes = unitMinutes
+        self.ratePerUnit = ratePerUnit
+        self.fixedFee = fixedFee
+        self.capFee = capFee
+        self.dailyFee = dailyFee
+        self.monthlyFee = monthlyFee
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        latitude = try c.decode(Double.self, forKey: .latitude)
+        longitude = try c.decode(Double.self, forKey: .longitude)
+        radiusM = try c.decode(Int.self, forKey: .radiusM)
+        freeMinutes = try c.decode(Int.self, forKey: .freeMinutes)
+        unitMinutes = try c.decode(Int.self, forKey: .unitMinutes)
+        ratePerUnit = try c.decode(Double.self, forKey: .ratePerUnit)
+        fixedFee = try c.decode(Double.self, forKey: .fixedFee)
+        capFee = try c.decode(Double.self, forKey: .capFee)
+        dailyFee = try c.decodeIfPresent(Double.self, forKey: .dailyFee) ?? 0
+        monthlyFee = try c.decode(Double.self, forKey: .monthlyFee)
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -85,6 +164,7 @@ struct GeofenceItem: Codable, Identifiable, Equatable, Hashable {
         case ratePerUnit = "rate_per_unit"
         case fixedFee = "fixed_fee"
         case capFee = "cap_fee"
+        case dailyFee = "daily_fee"
         case monthlyFee = "monthly_fee"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
@@ -93,6 +173,12 @@ struct GeofenceItem: Codable, Identifiable, Equatable, Hashable {
     var ruleSummary: String {
         if monthlyFee > 0 {
             return String(format: "包月 ¥%.0f/月", monthlyFee)
+        }
+        if dailyFee > 0 {
+            if freeMinutes > 0 {
+                return String(format: "免费%d分钟 · 按天 ¥%.0f/天", freeMinutes, dailyFee)
+            }
+            return String(format: "按天 ¥%.0f/天", dailyFee)
         }
         var parts: [String] = []
         if freeMinutes > 0 {

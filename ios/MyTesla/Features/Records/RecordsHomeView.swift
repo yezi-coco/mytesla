@@ -359,14 +359,8 @@ struct RecordsHomeView: View {
                         let ok = await vm.quickTagDrive(driveId: did, category: category, api: appState.apiClient)
                         if ok { appState.notifyStatsChanged() }
                     }
-                }
-            ) { shouldIgnoreTap in
-                DriveTimelineCard(
-                    item: item,
-                    isBatchMode: vm.isBatchMode,
-                    isSelected: isSelected
-                ) {
-                    guard !shouldIgnoreTap() else { return }
+                },
+                onTap: {
                     if vm.isBatchMode {
                         vm.toggleSelection(driveId: did)
                     } else if openSwipeDriveId == did {
@@ -378,6 +372,13 @@ struct RecordsHomeView: View {
                         path.append(RecordsRoute.drive(did))
                     }
                 }
+            ) {
+                DriveTimelineCard(
+                    item: item,
+                    isBatchMode: vm.isBatchMode,
+                    isSelected: isSelected,
+                    handlesTapInternally: false
+                ) {}
             }
         case "parking":
             ParkingTimelineCard(
@@ -841,6 +842,89 @@ private struct PowerWaveformBackdrop: View {
     }
 }
 
+// MARK: - Direction-Gated UIKit Horizontal Swipe + Tap Overlay (zero ScrollView conflict)
+private struct HorizontalSwipeGestureOverlay: UIViewRepresentable {
+    let isOpen: Bool
+    let isDisabled: Bool
+    let onDragChanged: (CGFloat) -> Void
+    let onDragEnded: (CGFloat, CGFloat) -> Void
+    let onTap: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = true
+
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        pan.delegate = context.coordinator
+        pan.cancelsTouchesInView = true
+        view.addGestureRecognizer(pan)
+
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        tap.require(toFail: pan)
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
+
+        context.coordinator.panRecognizer = pan
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: HorizontalSwipeGestureOverlay
+        weak var panRecognizer: UIPanGestureRecognizer?
+
+        init(parent: HorizontalSwipeGestureOverlay) {
+            self.parent = parent
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+            if parent.isDisabled { return false }
+            // Preserve iOS left-edge swipe-back gesture
+            if pan.location(in: nil).x < 24 { return false }
+            let v = pan.velocity(in: pan.view)
+            // Reject vertical drags immediately on frame 1 so ScrollView scrolls smoothly
+            guard abs(v.x) > abs(v.y) * 1.45 && abs(v.x) > 15 else { return false }
+            // When closed, only allow leftward swipe; when open, allow both directions
+            return parent.isOpen || v.x < 0
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
+        }
+
+        @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+            let dx = pan.translation(in: pan.view).x
+            switch pan.state {
+            case .began, .changed:
+                parent.onDragChanged(dx)
+            case .ended, .cancelled, .failed:
+                let vx = pan.velocity(in: pan.view).x
+                parent.onDragEnded(dx, vx)
+            default:
+                break
+            }
+        }
+
+        @objc func handleTap(_ tap: UITapGestureRecognizer) {
+            if tap.state == .ended {
+                parent.onTap()
+            }
+        }
+    }
+}
+
 // MARK: - Swipe-Left Quick Category Row for Drive Cards
 private struct SwipeableDriveRow<Content: View>: View {
     let driveId: Int
@@ -848,11 +932,10 @@ private struct SwipeableDriveRow<Content: View>: View {
     let isDisabled: Bool
     @Binding var openSwipeDriveId: Int?
     let onSelectCategory: (String?) -> Void
-    @ViewBuilder let content: (_ shouldIgnoreTap: @escaping () -> Bool) -> Content
+    let onTap: () -> Void
+    @ViewBuilder let content: () -> Content
 
-    @GestureState private var gestureDragX: CGFloat = 0
-    @State private var isHorizontalDrag: Bool = false
-    @State private var lastDragEndedAt: Date = .distantPast
+    @State private var dragX: CGFloat = 0
 
     private let revealWidth: CGFloat = 198
 
@@ -866,7 +949,7 @@ private struct SwipeableDriveRow<Content: View>: View {
     private var effectiveOffset: CGFloat {
         guard !isDisabled else { return 0 }
         let base: CGFloat = isOpen ? -revealWidth : 0
-        let raw = base + gestureDragX
+        let raw = base + dragX
         if raw > 0 { return 0 }
         if raw < -revealWidth {
             return -revealWidth - (abs(raw) - revealWidth) * 0.2
@@ -876,10 +959,6 @@ private struct SwipeableDriveRow<Content: View>: View {
 
     private var revealProgress: CGFloat {
         min(1, max(0, -effectiveOffset / revealWidth))
-    }
-
-    private func shouldIgnoreTap() -> Bool {
-        isHorizontalDrag || Date().timeIntervalSince(lastDragEndedAt) < 0.28
     }
 
     var body: some View {
@@ -896,75 +975,39 @@ private struct SwipeableDriveRow<Content: View>: View {
             .scaleEffect(0.92 + 0.08 * revealProgress, anchor: .trailing)
             .allowsHitTesting(!isDisabled && isOpen)
 
-            content(shouldIgnoreTap)
-                .offset(x: effectiveOffset)
-                .allowsHitTesting(!isHorizontalDrag)
-        }
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 14, coordinateSpace: .global)
-                .updating($gestureDragX) { value, state, _ in
-                    guard !isDisabled else { return }
-                    if value.startLocation.x < 24 { return }
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    let horizontalIntent = abs(dx) > 10 && abs(dx) > abs(dy) * 1.25
-                    guard horizontalIntent || isHorizontalDrag else { return }
-                    // Allow leftward drag when closed, or both directions when open
-                    guard isOpen || dx < 0 else { return }
-                    state = dx
-                }
-                .onChanged { value in
-                    guard !isDisabled else { return }
-                    if value.startLocation.x < 24 { return }
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    if !isHorizontalDrag {
-                        guard abs(dx) > 10 && abs(dx) > abs(dy) * 1.25 else { return }
-                        guard isOpen || dx < 0 else { return }
-                        isHorizontalDrag = true
-                    }
-                }
-                .onEnded { value in
-                    guard !isDisabled else { return }
-                    if value.startLocation.x < 24 { return }
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    let wasHorizontal = isHorizontalDrag || (abs(dx) > 16 && abs(dx) > abs(dy) * 1.25)
-                    guard wasHorizontal else {
-                        isHorizontalDrag = false
-                        return
-                    }
-
-                    let base: CGFloat = isOpen ? -revealWidth : 0
-                    let finalX = base + dx
-                    let predictedX = base + value.predictedEndTranslation.width
-                    lastDragEndedAt = Date()
-                    isHorizontalDrag = false
-
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
-                        if isOpen {
-                            if finalX > -revealWidth * 0.72 || predictedX > -revealWidth * 0.55 {
-                                openSwipeDriveId = nil
-                            } else {
-                                openSwipeDriveId = driveId
+            content()
+                .overlay {
+                    HorizontalSwipeGestureOverlay(
+                        isOpen: isOpen,
+                        isDisabled: isDisabled,
+                        onDragChanged: { dx in
+                            dragX = dx
+                        },
+                        onDragEnded: { dx, vx in
+                            let base: CGFloat = isOpen ? -revealWidth : 0
+                            let finalX = base + dx
+                            let projectedX = finalX + vx * 0.14
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                dragX = 0
+                                if isOpen {
+                                    if finalX > -revealWidth * 0.72 || projectedX > -revealWidth * 0.55 {
+                                        openSwipeDriveId = nil
+                                    } else {
+                                        openSwipeDriveId = driveId
+                                    }
+                                } else if finalX < -revealWidth * 0.30 || projectedX < -revealWidth * 0.45 {
+                                    openSwipeDriveId = driveId
+                                }
                             }
-                        } else if finalX < -revealWidth * 0.30 || predictedX < -revealWidth * 0.45 {
-                            openSwipeDriveId = driveId
-                        }
-                    }
+                        },
+                        onTap: onTap
+                    )
                 }
-        )
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isOpen)
-        .onChange(of: gestureDragX) { _, newValue in
-            if newValue == 0 && isHorizontalDrag {
-                isHorizontalDrag = false
-            }
+                .offset(x: effectiveOffset)
         }
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isOpen)
         .onChange(of: isDisabled) { _, disabled in
-            if disabled {
-                isHorizontalDrag = false
-            }
+            if disabled { dragX = 0 }
         }
     }
 
@@ -973,7 +1016,7 @@ private struct SwipeableDriveRow<Content: View>: View {
         return Button {
             withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
                 openSwipeDriveId = nil
-                isHorizontalDrag = false
+                dragX = 0
             }
             onSelectCategory(isActive ? nil : key)
         } label: {
@@ -1002,10 +1045,22 @@ struct DriveTimelineCard: View {
     let item: TimelineItem
     var isBatchMode: Bool = false
     var isSelected: Bool = false
+    var handlesTapInternally: Bool = true
     let onTap: () -> Void
 
     var body: some View {
-        Button(action: onTap) {
+        if handlesTapInternally {
+            Button(action: onTap) {
+                cardBody
+            }
+            .buttonStyle(TactileCardButtonStyle())
+        } else {
+            cardBody
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var cardBody: some View {
             HStack(spacing: 10) {
                 if isBatchMode {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -1078,8 +1133,6 @@ struct DriveTimelineCard: View {
                 }
             }
             .appCard(padding: 14)
-        }
-        .buttonStyle(TactileCardButtonStyle())
     }
 }
 
@@ -1186,6 +1239,20 @@ struct ParkingFeeBadgeStyle {
                 text: "包月",
                 tint: AppTheme.blue,
                 background: AppTheme.blue.opacity(0.11),
+                showEditIcon: false
+            )
+        case "daily_charged":
+            return ParkingFeeBadgeStyle(
+                text: Formatters.formatCurrency(feeAmount, freeWhenZero: true),
+                tint: AppTheme.blue,
+                background: AppTheme.blue.opacity(0.11),
+                showEditIcon: false
+            )
+        case "daily_included":
+            return ParkingFeeBadgeStyle(
+                text: "当日已计",
+                tint: AppTheme.teal,
+                background: AppTheme.teal.opacity(0.11),
                 showEditIcon: false
             )
         case "geofence_ongoing":

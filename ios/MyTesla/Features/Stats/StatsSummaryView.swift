@@ -167,7 +167,7 @@ struct StatsSummaryView: View {
                 gridStat(icon: "road.lanes", color: Color(hex: 0x4F46E5), value: u.avgTripDistanceKm.map { String(format: "%.1f km", $0) } ?? "--", label: "单次平均里程")
                 gridStat(icon: "arrow.uturn.left.circle.fill", color: AppTheme.purple, value: String(format: "%.1f kWh/100km", u.regenKwhPer100km), label: "动能回收")
                 gridStat(icon: "p.circle.fill", color: AppTheme.teal, value: String(format: "%.1f km", u.parkingRangeLossKm), label: "停车续航损失")
-                gridStat(icon: "arrow.down.right", color: AppTheme.orange, value: String(format: "%.1f km/24h", u.dailyParkingLossKm), label: "日均停车损失")
+                gridStat(icon: "arrow.down.right", color: AppTheme.orange, value: u.dailyParkingLossKm.map { String(format: "%.1f km/24h", $0) } ?? "--", label: "日均停车损失")
             }
         }
         .appCard()

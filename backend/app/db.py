@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS app_parking_geofences (
     rate_per_unit NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     fixed_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     cap_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    daily_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     monthly_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -161,6 +162,9 @@ WHERE source = 'apple'
   AND latitude BETWEEN 0.8293 AND 55.8271
   AND longitude BETWEEN 72.004 AND 137.8347
   AND short_name !~ '[\u4e00-\u9fff]';
+
+ALTER TABLE app_parking_geofences
+    ADD COLUMN IF NOT EXISTS daily_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00;
 """
 
 

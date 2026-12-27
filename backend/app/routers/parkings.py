@@ -23,6 +23,7 @@ from app.services.repository import (
     load_activity_windows,
     load_parking_geofences,
     load_saved_places,
+    local_tz,
     match_charging_station_rule,
     match_parking_geofence,
     match_saved_place,
@@ -123,11 +124,48 @@ async def get_parking_detail(parking_key: str) -> Dict[str, Any]:
     )
     fences = await load_parking_geofences(db.pool)
     matched_fence = match_parking_geofence(target.latitude, target.longitude, fences)
+    daily_already_charged = False
+    if matched_fence is not None and float(matched_fence.get("daily_fee") or 0.0) > 0:
+        tz = local_tz()
+        local_day_start = target.start_date.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+        day_start_utc = local_day_start.astimezone(timezone.utc)
+        day_end_utc = (local_day_start + timedelta(days=1)).astimezone(timezone.utc)
+        other_charged = await db.pool.fetchval(
+            """
+            SELECT COUNT(*) FROM app_parking_records
+            WHERE car_id = $1 AND geofence_id = $2
+              AND start_date >= $3 AND start_date < $4
+              AND parking_key <> $5
+              AND fee_amount > 0
+            """,
+            car_id,
+            int(matched_fence["id"]),
+            day_start_utc,
+            day_end_utc,
+            parking_key,
+        )
+        if int(other_charged or 0) > 0:
+            daily_already_charged = True
+        else:
+            free_min = int(matched_fence.get("free_minutes") or 0)
+            target_day = local_day_start.date()
+            for other_w in windows:
+                if other_w.parking_key == parking_key or other_w.start_date >= target.start_date:
+                    continue
+                if other_w.start_date.astimezone(tz).date() != target_day:
+                    continue
+                other_fence = match_parking_geofence(other_w.latitude, other_w.longitude, fences)
+                if other_fence is not None and int(other_fence["id"]) == int(matched_fence["id"]):
+                    if other_w.duration_min > free_min or (other_w.is_ongoing and free_min == 0):
+                        daily_already_charged = True
+                        break
+
     fee_status, fee_amount, is_manual, fence_id, fence_name, monthly_fee = resolve_parking_fee_state(
         duration_min=target.duration_min,
         is_ongoing=target.is_ongoing,
         fee_row=dict(fee_row) if fee_row else None,
         matched_fence=matched_fence,
+        daily_already_charged=daily_already_charged,
     )
 
     resolver = AddressResolver(db.pool)

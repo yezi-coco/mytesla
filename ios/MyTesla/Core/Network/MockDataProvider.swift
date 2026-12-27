@@ -208,12 +208,12 @@ final class MockDataProvider {
         geofences = [
             GeofenceItem(
                 id: 1, name: "家", latitude: 31.2156, longitude: 121.5533, radiusM: 250,
-                freeMinutes: 0, unitMinutes: 60, ratePerUnit: 0, fixedFee: 0, capFee: 0, monthlyFee: 300,
+                freeMinutes: 0, unitMinutes: 60, ratePerUnit: 0, fixedFee: 0, capFee: 0, dailyFee: 0, monthlyFee: 200,
                 createdAt: iso.string(from: now), updatedAt: iso.string(from: now)
             ),
             GeofenceItem(
                 id: 2, name: "公司", latitude: 31.2397, longitude: 121.4998, radiusM: 300,
-                freeMinutes: 30, unitMinutes: 60, ratePerUnit: 5, fixedFee: 0, capFee: 40, monthlyFee: 0,
+                freeMinutes: 0, unitMinutes: 60, ratePerUnit: 0, fixedFee: 0, capFee: 0, dailyFee: 15, monthlyFee: 0,
                 createdAt: iso.string(from: now), updatedAt: iso.string(from: now)
             )
         ]
@@ -766,6 +766,7 @@ final class MockDataProvider {
             ratePerUnit: payload.ratePerUnit,
             fixedFee: payload.fixedFee,
             capFee: payload.capFee,
+            dailyFee: payload.dailyFee,
             monthlyFee: payload.monthlyFee,
             createdAt: iso.string(from: now),
             updatedAt: iso.string(from: now)
@@ -788,6 +789,7 @@ final class MockDataProvider {
             ratePerUnit: payload.ratePerUnit,
             fixedFee: payload.fixedFee,
             capFee: payload.capFee,
+            dailyFee: payload.dailyFee,
             monthlyFee: payload.monthlyFee,
             createdAt: geofences[idx].createdAt,
             updatedAt: iso.string(from: now)

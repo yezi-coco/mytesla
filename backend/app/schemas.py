@@ -105,6 +105,7 @@ class GeofencePayload(BaseModel):
     rate_per_unit: float = Field(default=0.0, ge=0)
     fixed_fee: float = Field(default=0.0, ge=0)
     cap_fee: float = Field(default=0.0, ge=0)
+    daily_fee: float = Field(default=0.0, ge=0)
     monthly_fee: float = Field(default=0.0, ge=0)
 
 

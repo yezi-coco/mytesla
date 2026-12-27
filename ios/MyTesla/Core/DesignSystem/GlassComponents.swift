@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Subtle tactile press feedback for cards & rows.
+/// Subtle tactile press feedback for cards & rows without shifting hit bounds during scroll start.
 struct TactileCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.978 : 1.0)
-            .opacity(configuration.isPressed ? 0.93 : 1.0)
-            .animation(.spring(response: 0.24, dampingFraction: 0.74), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

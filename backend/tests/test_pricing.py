@@ -10,6 +10,7 @@ from app.services.pricing import (
     calculate_parking_fee,
     calculate_tou_charging_cost,
     compute_estimated_vehicle_cost,
+    compute_prorated_monthly_parking_fee,
     compute_weighted_avg_price,
     resolve_parking_fee_state,
 )
@@ -107,6 +108,60 @@ class TestPricing(unittest.TestCase):
         self.assertEqual(resolve_parking_fee_state(10, False, None, None)[0], "free_short")
         self.assertEqual(resolve_parking_fee_state(15, False, None, None)[0], "pending")
         self.assertEqual(resolve_parking_fee_state(120, True, None, None)[0], "pending")
+
+    def test_daily_fee_first_stop_and_free_minutes(self) -> None:
+        rule = ParkingFeeRule(free_minutes=15, daily_fee=15.0)
+        # Short stop within free minutes does not trigger daily fee
+        self.assertEqual(calculate_parking_fee(10, rule, is_first_in_day=True), 0.0)
+        # First valid stop of the day charges 15.00
+        self.assertEqual(calculate_parking_fee(20, rule, is_first_in_day=True), 15.0)
+        # Subsequent stops on the same natural day charge 0.00
+        self.assertEqual(calculate_parking_fee(180, rule, is_first_in_day=False), 0.0)
+
+        strict_rule = ParkingFeeRule(free_minutes=0, daily_fee=15.0)
+        self.assertEqual(calculate_parking_fee(1, strict_rule, is_first_in_day=True), 15.0)
+
+    def test_resolve_parking_fee_daily_states(self) -> None:
+        work_fence = {"id": 2, "name": "公司", "monthly_fee": 0.0, "daily_fee": 15.0, "free_minutes": 15}
+        self.assertEqual(resolve_parking_fee_state(10, False, None, work_fence)[0], "free_short")
+        self.assertEqual(resolve_parking_fee_state(5, True, None, work_fence)[0], "geofence_ongoing")
+        st1, amt1, *_ = resolve_parking_fee_state(60, False, None, work_fence, daily_already_charged=False)
+        self.assertEqual((st1, amt1), ("daily_charged", 15.0))
+        st2, amt2, *_ = resolve_parking_fee_state(60, False, None, work_fence, daily_already_charged=True)
+        self.assertEqual((st2, amt2), ("daily_included", 0.0))
+        st3, amt3, *_ = resolve_parking_fee_state(
+            60, False, {"is_manual": False, "fee_amount": 0.0}, work_fence, daily_already_charged=True
+        )
+        self.assertEqual((st3, amt3), ("daily_included", 0.0))
+
+    def test_prorated_monthly_parking_fee(self) -> None:
+        tz = ZoneInfo("Asia/Shanghai")
+        first_data = datetime(2026, 12, 20, 10, 0, tzinfo=tz).astimezone(timezone.utc)
+        now = datetime(2026, 12, 27, 10, 0, tzinfo=tz).astimezone(timezone.utc)
+        win_start = datetime(2026, 11, 28, 0, 0, tzinfo=tz).astimezone(timezone.utc)
+        # 8 covered days out of 31 in Dec 2026 (Dec 20..27)
+        self.assertEqual(
+            compute_prorated_monthly_parking_fee([200.0], win_start, now, first_data, now, tz),
+            round(200.0 * 8 / 31.0, 2),
+        )
+        # Single day (today)
+        today_start = datetime(2026, 12, 27, 0, 0, tzinfo=tz).astimezone(timezone.utc)
+        self.assertEqual(
+            compute_prorated_monthly_parking_fee([200.0], today_start, now, first_data, now, tz),
+            round(200.0 / 31.0, 2),
+        )
+        # Cross-month (Dec 20..Jan 5 -> 12/31 + 5/31)
+        jan_now = datetime(2027, 1, 5, 10, 0, tzinfo=tz).astimezone(timezone.utc)
+        self.assertEqual(
+            compute_prorated_monthly_parking_fee([310.0], first_data, jan_now, first_data, jan_now, tz),
+            170.0,
+        )
+        # Window ends before first data
+        early_end = datetime(2026, 12, 19, 23, 59, tzinfo=tz).astimezone(timezone.utc)
+        self.assertEqual(
+            compute_prorated_monthly_parking_fee([200.0], win_start, early_end, first_data, now, tz),
+            0.0,
+        )
 
 
 if __name__ == "__main__":

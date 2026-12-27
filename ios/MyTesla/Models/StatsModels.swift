@@ -52,7 +52,7 @@ struct StatsUsageAndEfficiency: Codable, Equatable {
     let regenKwhPer100km: Double
     let harshBrakePer100km: Double?
     let parkingRangeLossKm: Double
-    let dailyParkingLossKm: Double
+    let dailyParkingLossKm: Double?
 
     enum CodingKeys: String, CodingKey {
         case rangeAchievementPct = "range_achievement_pct"
