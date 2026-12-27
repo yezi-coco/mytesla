@@ -197,7 +197,7 @@ final class MockDataProvider {
                     driveId: didMo, distanceKm: distMo, efficiencyWhKm: 158 + dOffset,
                     startAddress: "世纪公园, 上海市", endAddress: "陆家嘴金融城, 上海市",
                     startLat: 31.2156, startLon: 121.5533, endLat: 31.2397, endLon: 121.4998,
-                    category: "commute",
+                    category: dOffset % 2 == 1 ? nil : "commute",
                     address: nil, lat: nil, lon: nil, socDelta: -9,
                     parkingKey: nil, rangeLossKm: nil, energyLossKwh: nil, feeAmount: nil, isManualFee: nil, geofenceId: nil,
                     chargeId: nil, energyAddedKwh: nil, rangeAddedKm: nil, cost: nil
@@ -302,7 +302,11 @@ final class MockDataProvider {
     func timeline(type: String, category: String?, page: Int = 1, pageSize: Int = 10) -> TimelineResponse {
         var filtered = timelineItems
         if let category, !category.isEmpty {
-            filtered = filtered.filter { $0.type == "drive" && $0.category == category }
+            if category == "uncategorized" {
+                filtered = filtered.filter { $0.type == "drive" && $0.category == nil }
+            } else {
+                filtered = filtered.filter { $0.type == "drive" && $0.category == category }
+            }
         } else if type != "all" {
             filtered = filtered.filter { $0.type == type }
         }

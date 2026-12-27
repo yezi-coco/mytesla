@@ -104,6 +104,8 @@ async def _fetch_drive_items(
     if category in ("commute", "personal", "travel"):
         params.append(category)
         where.append(f"t.category = ${len(params)}")
+    elif category == "uncategorized":
+        where.append("t.category IS NULL")
 
     rows = await db.pool.fetch(
         f"""
@@ -535,7 +537,7 @@ async def get_timeline(
     period: Optional[str] = Query(default="30d"),
     start_date: Optional[str] = Query(default=None),
     end_date: Optional[str] = Query(default=None),
-    category: Optional[Literal["commute", "personal", "travel"]] = Query(default=None),
+    category: Optional[Literal["commute", "personal", "travel", "uncategorized"]] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> Dict[str, Any]:

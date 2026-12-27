@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from app.services.analytics import PositionPoint
 from app.services.parking import (
@@ -9,6 +10,7 @@ from app.services.parking import (
     StateSlice,
     build_sleep_gantt,
     compute_climate_minutes,
+    compute_period_bounds,
     derive_parking_windows,
     make_parking_key,
     to_utc_aware,
@@ -104,6 +106,37 @@ class TestParking(unittest.TestCase):
         self.assertIsNone(to_utc_aware(None))
         self.assertIsNone(to_utc_naive(None))
         self.assertEqual(make_parking_key(1, naive_utc), make_parking_key(1, aware_utc))
+
+    def test_compute_period_bounds_aliases_and_custom(self) -> None:
+        tz = ZoneInfo("Asia/Shanghai")
+        # 2026-12-27 is Sunday; Monday of that week is 2026-12-21
+        now_local = datetime(2026, 12, 27, 11, 20, 0, tzinfo=tz)
+
+        s_week, e_week = compute_period_bounds("week", None, None, tz, now_local=now_local)
+        s_this_week, e_this_week = compute_period_bounds("this_week", None, None, tz, now_local=now_local)
+        self.assertEqual((s_week, e_week), (s_this_week, e_this_week))
+        self.assertEqual(s_this_week, datetime(2026, 12, 21, 0, 0, 0, tzinfo=tz).astimezone(timezone.utc))
+        self.assertEqual(e_this_week, now_local.astimezone(timezone.utc))
+
+        s_month, e_month = compute_period_bounds("month", None, None, tz, now_local=now_local)
+        s_this_month, e_this_month = compute_period_bounds("this_month", None, None, tz, now_local=now_local)
+        self.assertEqual((s_month, e_month), (s_this_month, e_this_month))
+        self.assertEqual(s_this_month, datetime(2026, 12, 1, 0, 0, 0, tzinfo=tz).astimezone(timezone.utc))
+
+        s_year, e_year = compute_period_bounds("year", None, None, tz, now_local=now_local)
+        s_this_year, e_this_year = compute_period_bounds("this_year", None, None, tz, now_local=now_local)
+        self.assertEqual((s_year, e_year), (s_this_year, e_this_year))
+        self.assertEqual(s_this_year, datetime(2026, 1, 1, 0, 0, 0, tzinfo=tz).astimezone(timezone.utc))
+
+        s_30d, e_30d = compute_period_bounds("30d", None, None, tz, now_local=now_local)
+        self.assertEqual(s_30d, datetime(2026, 11, 28, 0, 0, 0, tzinfo=tz).astimezone(timezone.utc))
+        self.assertEqual(e_30d, now_local.astimezone(timezone.utc))
+
+        self.assertEqual(compute_period_bounds("all", None, None, tz, now_local=now_local), (None, None))
+
+        s_custom, e_custom = compute_period_bounds(None, "2026-12-01", "2026-12-10", tz, now_local=now_local)
+        self.assertEqual(s_custom, datetime(2026, 12, 1, 0, 0, 0, tzinfo=tz).astimezone(timezone.utc))
+        self.assertEqual(e_custom, datetime(2026, 12, 10, 23, 59, 59, tzinfo=tz).astimezone(timezone.utc))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ from app.services.geo import (
     match_charging_station_rule,
     match_saved_place,
 )
-from app.services.parking import ActivityWindow, to_utc_aware, to_utc_naive
+from app.services.parking import ActivityWindow, compute_period_bounds, to_utc_aware, to_utc_naive
 from app.services.pricing import TariffSlot, calculate_tou_charging_cost, compute_weighted_avg_price
 
 
@@ -421,38 +421,5 @@ def parse_period_bounds(
     start_date: Optional[str],
     end_date: Optional[str],
 ) -> Tuple[Optional[datetime], Optional[datetime]]:
-    """Parse period shortcuts ('today','7d','30d','week','month','year','all') into UTC bounds."""
-    tz = local_tz()
-    now_local = datetime.now(tz)
-
-    if start_date or end_date:
-        if start_date:
-            parsed_s = datetime.fromisoformat(start_date)
-            s_dt = (parsed_s.replace(tzinfo=tz) if parsed_s.tzinfo is None else parsed_s).astimezone(timezone.utc)
-        else:
-            s_dt = None
-        if end_date:
-            parsed_e = datetime.fromisoformat(end_date)
-            if len(end_date) == 10:
-                parsed_e = parsed_e.replace(hour=23, minute=59, second=59)
-            e_dt = (parsed_e.replace(tzinfo=tz) if parsed_e.tzinfo is None else parsed_e).astimezone(timezone.utc)
-        else:
-            e_dt = None
-        return s_dt, e_dt
-
-    p = (period or "30d").lower()
-    if p == "all":
-        return None, None
-    if p == "today":
-        s_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
-    elif p == "7d":
-        s_local = (now_local - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
-    elif p == "week":
-        s_local = (now_local - timedelta(days=now_local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-    elif p == "month":
-        s_local = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    elif p == "year":
-        s_local = now_local.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
-    else:  # default 30d
-        s_local = (now_local - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return s_local.astimezone(timezone.utc), now_local.astimezone(timezone.utc)
+    """Parse period shortcuts ('today','7d','30d','week'/'this_week','month'/'this_month','year'/'this_year','all') into UTC bounds."""
+    return compute_period_bounds(period, start_date, end_date, local_tz())

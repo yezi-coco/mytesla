@@ -333,6 +333,7 @@ struct RecordsHomeView: View {
         if let cat = vm.selectedCategory {
             let label: String
             switch cat {
+            case "uncategorized": label = "待分类"
             case "commute", "business": label = "通勤"
             case "travel": label = "旅游"
             default: label = "个人"

@@ -27,8 +27,6 @@ enum RecordTypeFilter: String, CaseIterable, Identifiable {
 }
 
 enum DatePeriodPreset: String, CaseIterable, Identifiable {
-    case today = "today"
-    case last7d = "7d"
     case last30d = "30d"
     case thisWeek = "this_week"
     case thisMonth = "this_month"
@@ -39,8 +37,6 @@ enum DatePeriodPreset: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .today: return "今天"
-        case .last7d: return "近 7 天"
         case .last30d: return "近 30 天"
         case .thisWeek: return "本周"
         case .thisMonth: return "本月"
@@ -51,21 +47,12 @@ enum DatePeriodPreset: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .today: return "sun.max"
-        case .last7d: return "7.square"
         case .last30d: return "30.square"
         case .thisWeek: return "calendar"
         case .thisMonth: return "calendar.badge.clock"
         case .thisYear: return "calendar.circle"
         case .all: return "infinity"
         }
-    }
-
-    func shifted(by step: Int) -> DatePeriodPreset {
-        let all = DatePeriodPreset.allCases
-        guard let idx = all.firstIndex(of: self) else { return self }
-        let next = min(max(0, idx + step), all.count - 1)
-        return all[next]
     }
 }
 
@@ -246,18 +233,36 @@ final class RecordsViewModel: ObservableObject {
         }
     }
 
+    private func matchesSelectedCategory(_ category: String?) -> Bool {
+        guard let filter = selectedCategory else { return true }
+        if filter == "uncategorized" { return category == nil }
+        return category == filter
+    }
+
     func applyBatchCategory(_ category: String?, api: APIClient) async {
         let ids = Array(selectedDriveIds)
         guard !ids.isEmpty else { return }
         do {
             try await api.batchTagDrives(driveIds: ids, category: category)
-            for idx in items.indices {
-                if let did = items[idx].driveId, selectedDriveIds.contains(did) {
-                    items[idx].category = category
+            let taggedIds = selectedDriveIds
+            withAnimation(.snappy(duration: 0.25)) {
+                for idx in items.indices {
+                    if let did = items[idx].driveId, taggedIds.contains(did) {
+                        items[idx].category = category
+                    }
                 }
+                if selectedCategory != nil && !matchesSelectedCategory(category) {
+                    items.removeAll { item in
+                        guard let did = item.driveId else { return false }
+                        return taggedIds.contains(did)
+                    }
+                }
+                selectedDriveIds.removeAll()
+                isBatchMode = false
             }
-            selectedDriveIds.removeAll()
-            isBatchMode = false
+            if items.isEmpty && hasMore {
+                await loadMore(api: api)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -311,9 +316,19 @@ final class RecordsViewModel: ObservableObject {
         items[idx].category = category
         do {
             try await api.batchTagDrives(driveIds: [driveId], category: category)
+            if selectedCategory != nil && !matchesSelectedCategory(category) {
+                withAnimation(.snappy(duration: 0.25)) {
+                    items.removeAll { $0.driveId == driveId }
+                }
+                if items.isEmpty && hasMore {
+                    await loadMore(api: api)
+                }
+            }
             return true
         } catch {
-            items[idx].category = previous
+            if let restoreIdx = items.firstIndex(where: { $0.driveId == driveId }) {
+                items[restoreIdx].category = previous
+            }
             errorMessage = error.localizedDescription
             return false
         }
