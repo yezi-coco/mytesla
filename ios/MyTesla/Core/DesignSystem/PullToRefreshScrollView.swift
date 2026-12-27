@@ -14,10 +14,31 @@ private enum PullRefreshPhase: Equatable {
     case finished(RefreshOutcome)
 }
 
-/// Custom pull-to-refresh scroll container (Option B):
+private struct SoftBlurModifier: ViewModifier {
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.blur(radius: radius)
+    }
+}
+
+private extension AnyTransition {
+    static var softDissolve: AnyTransition {
+        .opacity
+            .combined(with: .scale(scale: 0.92))
+            .combined(with: .modifier(
+                active: SoftBlurModifier(radius: 2.5),
+                identity: SoftBlurModifier(radius: 0)
+            ))
+    }
+}
+
+/// Custom pull-to-refresh scroll container (Style 1 · Soft Docked Pill):
 /// - Tracks pull distance live with a progress ring + arrow below `FloatingStickyHeader`.
-/// - Docks open at `48pt` upon release so the list does not snap back before the request finishes.
-/// - Displays explicit success / failure feedback inside the docked slot before spring-collapsing.
+/// - Keeps a permanent slot container whose height glides smoothly between `0` and `54pt` (no `if` jump).
+/// - Renders a centered translucent capsule whose state transitions use soft cross-dissolve
+///   (`opacity + scale(0.92) + blur(2.5)`) and smooth tint interpolation.
+/// - Collapses in two gentle stages: fade out the pill first, then glide height back to `0`.
 struct PullToRefreshScrollView<Content: View>: View {
     var topMargin: CGFloat = 54
     var loadingText: String = "正在刷新..."
@@ -27,7 +48,7 @@ struct PullToRefreshScrollView<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     private let triggerThreshold: CGFloat = 58
-    private let holdHeight: CGFloat = 48
+    private let dockHeight: CGFloat = 54
     private let minRefreshingDuration: TimeInterval = 0.65
     private let successHoldSeconds: Double = 0.95
     private let failureHoldSeconds: Double = 2.6
@@ -36,6 +57,8 @@ struct PullToRefreshScrollView<Content: View>: View {
     @State private var pullDistance: CGFloat = 0
     @State private var isUserDragging: Bool = false
     @State private var didFireThresholdHaptic: Bool = false
+    @State private var slotHeight: CGFloat = 0
+    @State private var pillVisible: Bool = false
     @State private var activeTask: Task<Void, Never>? = nil
 
     private var showsPullOverlay: Bool {
@@ -48,12 +71,42 @@ struct PullToRefreshScrollView<Content: View>: View {
         }
     }
 
-    private var showsDockedSlot: Bool {
+    private var pillFill: Color {
         switch phase {
-        case .refreshing, .finished:
-            return true
-        case .idle, .pulling, .readyToRelease:
-            return false
+        case .refreshing:
+            return Color.white.opacity(0.90)
+        case .finished(.success):
+            return Color(hex: 0xEBFAF0).opacity(0.96)
+        case .finished(.failure):
+            return Color(hex: 0xFEEEEF).opacity(0.98)
+        default:
+            return Color.white.opacity(0.88)
+        }
+    }
+
+    private var pillBorder: Color {
+        switch phase {
+        case .refreshing:
+            return Color.white.opacity(0.96)
+        case .finished(.success):
+            return AppTheme.green.opacity(0.28)
+        case .finished(.failure):
+            return AppTheme.red.opacity(0.28)
+        default:
+            return Color.white.opacity(0.92)
+        }
+    }
+
+    private var pillShadow: Color {
+        switch phase {
+        case .refreshing:
+            return Color.black.opacity(0.08)
+        case .finished(.success):
+            return AppTheme.darkGreen.opacity(0.12)
+        case .finished(.failure):
+            return AppTheme.red.opacity(0.12)
+        default:
+            return Color.black.opacity(0.05)
         }
     }
 
@@ -61,11 +114,11 @@ struct PullToRefreshScrollView<Content: View>: View {
         ZStack(alignment: .top) {
             ScrollView {
                 VStack(spacing: 0) {
-                    if showsDockedSlot {
-                        dockedSlot
-                            .padding(.bottom, 8)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
+                    // Permanent height container (zero structural jump)
+                    dockedSlotContainer
+                        .frame(maxWidth: .infinity)
+                        .frame(height: slotHeight)
+                        .clipped()
 
                     content()
                 }
@@ -85,12 +138,10 @@ struct PullToRefreshScrollView<Content: View>: View {
                 )
             )
 
-            if showsPullOverlay {
-                pullOverlay
-                    .padding(.top, topMargin)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
+            // Kept mounted so fading out on release hands off smoothly into the docked pill
+            pullOverlay
+                .padding(.top, topMargin)
+                .allowsHitTesting(false)
         }
         .onDisappear {
             activeTask?.cancel()
@@ -112,7 +163,8 @@ struct PullToRefreshScrollView<Content: View>: View {
             progress = 0
             isReady = false
         }
-        let fade = Double(min(1, max(0, (pullDistance - 10) / 28)))
+        let dragFade = Double(min(1, max(0, (pullDistance - 10) / 28)))
+        let visibleOpacity = showsPullOverlay ? dragFade : 0
 
         return HStack(spacing: 8) {
             ZStack {
@@ -133,96 +185,121 @@ struct PullToRefreshScrollView<Content: View>: View {
                 .appFont(size: 13, weight: .semibold)
                 .foregroundStyle(isReady ? AppTheme.blue : AppTheme.textSecondary)
         }
+        .scaleEffect(0.92 + 0.08 * progress)
         .frame(maxWidth: .infinity)
         .frame(height: min(max(pullDistance, 36), 72))
-        .opacity(fade)
-        .animation(.easeOut(duration: 0.14), value: isReady)
+        .opacity(visibleOpacity)
+        .animation(.easeOut(duration: 0.16), value: isReady)
+        .animation(.easeOut(duration: 0.20), value: showsPullOverlay)
     }
 
-    @ViewBuilder
-    private var dockedSlot: some View {
-        switch phase {
-        case .refreshing:
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(AppTheme.blue)
-                Text(loadingText)
-                    .appFont(size: 13, weight: .semibold)
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: holdHeight)
-            .background(AppTheme.blue.opacity(0.055))
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(AppTheme.blue.opacity(0.12))
-                    .frame(height: 0.6)
-            }
-
-        case .finished(.success(let message)):
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.darkGreen)
-                Text(message)
-                    .appFont(size: 13, weight: .semibold)
-                    .foregroundStyle(AppTheme.darkGreen)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 46)
-            .background(AppTheme.green.opacity(0.10))
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(AppTheme.green.opacity(0.16))
-                    .frame(height: 0.6)
-            }
-
-        case .finished(.failure(let message)):
-            Button {
-                startRefresh()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AppTheme.red)
-                    Text(message)
-                        .appFont(size: 13, weight: .semibold)
-                        .foregroundStyle(AppTheme.red)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(AppTheme.red.opacity(0.09))
-                .overlay(alignment: .bottom) {
-                    Rectangle()
-                        .fill(AppTheme.red.opacity(0.16))
-                        .frame(height: 0.6)
+    private var dockedSlotContainer: some View {
+        ZStack {
+            ZStack {
+                switch phase {
+                case .refreshing:
+                    loadingPillContent
+                        .transition(.softDissolve)
+                case .finished(.success(let message)):
+                    successPillContent(message)
+                        .transition(.softDissolve)
+                case .finished(.failure(let message)):
+                    failurePillContent(message)
+                        .transition(.softDissolve)
+                case .idle, .pulling, .readyToRelease:
+                    Color.clear
+                        .frame(width: 1, height: 18)
                 }
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 8)
+            .background {
+                Capsule()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Capsule().fill(pillFill))
+            }
+            .overlay(Capsule().stroke(pillBorder, lineWidth: 1))
+            .shadow(color: pillShadow, radius: 10, x: 0, y: 4)
+            .animation(.easeInOut(duration: 0.30), value: phase)
+            .opacity(pillVisible ? 1 : 0)
+            .scaleEffect(pillVisible ? 1 : 0.92)
+            .blur(radius: pillVisible ? 0 : 2.5)
+            .contentShape(Capsule())
+            .onTapGesture {
+                if case .finished(.failure) = phase {
+                    startRefresh()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, 2)
+    }
 
-        case .idle, .pulling, .readyToRelease:
-            EmptyView()
+    private var loadingPillContent: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+                .tint(AppTheme.blue)
+            Text(loadingText)
+                .appFont(size: 13, weight: .semibold)
+                .foregroundStyle(AppTheme.textPrimary)
+                .lineLimit(1)
+        }
+    }
+
+    private func successPillContent(_ message: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.darkGreen)
+            Text(message)
+                .appFont(size: 13, weight: .semibold)
+                .foregroundStyle(AppTheme.darkGreen)
+                .lineLimit(1)
+        }
+    }
+
+    private func failurePillContent(_ message: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.red)
+            Text(message)
+                .appFont(size: 13, weight: .semibold)
+                .foregroundStyle(AppTheme.red)
+                .lineLimit(1)
         }
     }
 
     private func startRefresh() {
         activeTask?.cancel()
         onPullStart?()
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+        withAnimation(.easeInOut(duration: 0.26)) {
             phase = .refreshing
+        }
+        withAnimation(.spring(duration: 0.40, bounce: 0.06)) {
+            slotHeight = dockHeight
+        }
+        withAnimation(.easeOut(duration: 0.26)) {
+            pillVisible = true
         }
         activeTask = Task { @MainActor in
             await performRefreshAndScheduleCollapse()
         }
     }
 
-    /// Used by iOS 17 `.refreshable` fallback so it keeps the exact same docked result banner.
+    /// Used by iOS 17 `.refreshable` fallback so it keeps the exact same soft docked pill.
     private func runRefreshInline() async {
         activeTask?.cancel()
         onPullStart?()
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+        withAnimation(.easeInOut(duration: 0.26)) {
             phase = .refreshing
+        }
+        withAnimation(.spring(duration: 0.40, bounce: 0.06)) {
+            slotHeight = dockHeight
+        }
+        withAnimation(.easeOut(duration: 0.26)) {
+            pillVisible = true
         }
         let outcome = await executeWithMinimumDuration()
         guard !Task.isCancelled else { return }
@@ -261,18 +338,32 @@ struct PullToRefreshScrollView<Content: View>: View {
             holdSeconds = failureHoldSeconds
         }
 
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+        withAnimation(.easeInOut(duration: 0.34)) {
             phase = .finished(outcome)
+            pillVisible = true
         }
 
         activeTask?.cancel()
         activeTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(holdSeconds * 1_000_000_000))
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.88)) {
-                phase = .idle
-                didFireThresholdHaptic = false
+
+            // Stage 1: fade out the pill content first so nothing gets squished
+            withAnimation(.easeOut(duration: 0.24)) {
+                pillVisible = false
             }
+            try? await Task.sleep(nanoseconds: 160_000_000)
+            guard !Task.isCancelled else { return }
+
+            // Stage 2: smoothly collapse the container height back to zero
+            withAnimation(.easeInOut(duration: 0.38)) {
+                slotHeight = 0
+            }
+            try? await Task.sleep(nanoseconds: 390_000_000)
+            guard !Task.isCancelled else { return }
+
+            phase = .idle
+            didFireThresholdHaptic = false
         }
     }
 }
