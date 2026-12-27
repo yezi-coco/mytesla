@@ -138,7 +138,7 @@ class GeofenceParkingSweeper:
                     rate_per_unit=float(best_fence["rate_per_unit"]),
                     fixed_fee=float(best_fence["fixed_fee"]),
                     cap_fee=float(best_fence["cap_fee"]),
-                    daily_fee=float(best_fence["daily_fee"] if "daily_fee" in best_fence and best_fence["daily_fee"] is not None else 0.0),
+                    daily_fee=float(best_fence["daily_fee"] or 0.0),
                     monthly_fee=float(best_fence["monthly_fee"]),
                 )
 

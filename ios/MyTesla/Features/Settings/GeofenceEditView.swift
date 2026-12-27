@@ -280,6 +280,14 @@ struct GeofenceEditView: View {
     private func save() async {
         isSaving = true
         errorMessage = nil
+        let cleanFree = freeMinutes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanUnit = unitMinutes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanRate = ratePerUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanFixed = fixedFee.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanCap = capFee.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanDaily = dailyFee.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanMonthly = monthlyFee.trimmingCharacters(in: .whitespacesAndNewlines)
+
         // CRITICAL: Convert Apple Maps GCJ-02 pin back to WGS-84 before submitting to backend!
         let wgs = CoordTransform.gcj02ToWgs84(centerGCJ02)
         let payload = GeofencePayload(
@@ -287,19 +295,25 @@ struct GeofenceEditView: View {
             latitude: wgs.latitude,
             longitude: wgs.longitude,
             radiusM: max(50, min(1000, Int(radiusM.rounded()))),
-            freeMinutes: billingMode == .monthly ? 0 : max(0, Int(freeMinutes) ?? 0),
-            unitMinutes: max(1, Int(unitMinutes) ?? 60),
-            ratePerUnit: billingMode == .perSession ? max(0, Double(ratePerUnit) ?? 0) : 0,
-            fixedFee: billingMode == .perSession ? max(0, Double(fixedFee) ?? 0) : 0,
-            capFee: billingMode == .perSession ? max(0, Double(capFee) ?? 0) : 0,
-            dailyFee: billingMode == .daily ? max(0, Double(dailyFee) ?? 0) : 0,
-            monthlyFee: billingMode == .monthly ? max(0, Double(monthlyFee) ?? 0) : 0
+            freeMinutes: billingMode == .monthly ? 0 : max(0, Int(cleanFree) ?? 0),
+            unitMinutes: max(1, Int(cleanUnit) ?? 60),
+            ratePerUnit: billingMode == .perSession ? max(0, Double(cleanRate) ?? 0) : 0,
+            fixedFee: billingMode == .perSession ? max(0, Double(cleanFixed) ?? 0) : 0,
+            capFee: billingMode == .perSession ? max(0, Double(cleanCap) ?? 0) : 0,
+            dailyFee: billingMode == .daily ? max(0, Double(cleanDaily) ?? 0) : 0,
+            monthlyFee: billingMode == .monthly ? max(0, Double(cleanMonthly) ?? 0) : 0
         )
         do {
+            let saved: GeofenceItem
             if let g = existing {
-                _ = try await appState.apiClient.updateGeofence(id: g.id, payload: payload)
+                saved = try await appState.apiClient.updateGeofence(id: g.id, payload: payload)
             } else {
-                _ = try await appState.apiClient.createGeofence(payload)
+                saved = try await appState.apiClient.createGeofence(payload)
+            }
+            if billingMode == .daily && payload.dailyFee > 0 && saved.dailyFee <= 0 {
+                errorMessage = "当前服务端版本尚未支持「按天定额」，请先在服务器执行更新并重启 mytesla-api 后再保存。"
+                isSaving = false
+                return
             }
             appState.notifyRecordsChanged()
             appState.notifyStatsChanged()
