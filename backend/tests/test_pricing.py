@@ -9,6 +9,7 @@ from app.services.pricing import (
     TariffSlot,
     calculate_parking_fee,
     calculate_tou_charging_cost,
+    compute_calibrated_efficiency,
     compute_estimated_vehicle_cost,
     compute_prorated_monthly_parking_fee,
     compute_weighted_avg_price,
@@ -162,6 +163,21 @@ class TestPricing(unittest.TestCase):
             compute_prorated_monthly_parking_fee([200.0], win_start, early_end, first_data, now, tz),
             0.0,
         )
+
+    def test_calibrated_efficiency_exact_precision(self) -> None:
+        # Exact ratio preferred over TeslaMate's rounded 0.14
+        val, src = compute_calibrated_efficiency(113.50, 820.50, 0.14, 0.135)
+        self.assertEqual(src, "calibrated")
+        self.assertAlmostEqual(val, 113.50 / 820.50, places=8)
+        self.assertNotAlmostEqual(val, 0.14, places=3)
+
+        # Insufficient charging sample falls back to cars.efficiency
+        val2, src2 = compute_calibrated_efficiency(3.0, 22.0, 0.14, 0.135)
+        self.assertEqual((val2, src2), (0.14, "calibrated"))
+
+        # Out-of-bounds ratio falls back to default when car_efficiency missing
+        val3, src3 = compute_calibrated_efficiency(50.0, 50.0, None, 0.135)
+        self.assertEqual((val3, src3), (0.135, "default"))
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ struct StatsContainerView: View {
     @State private var showDateFilter = false
     @State private var showCalendarShare = false
     @State private var selectedDayKey: String? = nil
+    @State private var lastAutoSyncVersion: Int? = nil
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -20,7 +21,12 @@ struct StatsContainerView: View {
                     PullToRefreshScrollView(
                         topMargin: 54,
                         loadingText: "正在刷新统计...",
-                        onRefresh: { await vm.refresh(api: appState.apiClient) }
+                        initialRefreshID: lastAutoSyncVersion == appState.sessionVersion ? nil : appState.sessionVersion,
+                        initialLoadingText: "正在同步统计...",
+                        onRefresh: {
+                            lastAutoSyncVersion = appState.sessionVersion
+                            return await vm.refresh(api: appState.apiClient)
+                        }
                     ) {
                         StatsSummaryView(vm: vm)
                             .padding(.horizontal, AppTheme.pagePadding)
@@ -86,7 +92,6 @@ struct StatsContainerView: View {
             )
         }
         .task(id: appState.sessionVersion) {
-            await vm.loadSummary(api: appState.apiClient)
             // Calendar months load lazily when switching to .calendar (eliminates wasted startup work)
             if vm.mode == .calendar {
                 await vm.loadRecentMonths(api: appState.apiClient, force: true)

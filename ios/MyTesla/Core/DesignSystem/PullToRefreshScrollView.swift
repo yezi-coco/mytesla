@@ -42,6 +42,8 @@ private extension AnyTransition {
 struct PullToRefreshScrollView<Content: View>: View {
     var topMargin: CGFloat = 54
     var loadingText: String = "正在刷新..."
+    var initialRefreshID: Int? = nil
+    var initialLoadingText: String? = nil
     var isEnabled: Bool = true
     var onPullStart: (() -> Void)? = nil
     let onRefresh: () async -> RefreshOutcome
@@ -59,6 +61,9 @@ struct PullToRefreshScrollView<Content: View>: View {
     @State private var didFireThresholdHaptic: Bool = false
     @State private var slotHeight: CGFloat = 0
     @State private var pillVisible: Bool = false
+    @State private var activeLoadingText: String = ""
+    @State private var lastAutoRefreshedID: Int? = nil
+    @State private var isAutomaticRefresh: Bool = false
     @State private var activeTask: Task<Void, Never>? = nil
 
     private var showsPullOverlay: Bool {
@@ -142,6 +147,11 @@ struct PullToRefreshScrollView<Content: View>: View {
             pullOverlay
                 .padding(.top, topMargin)
                 .allowsHitTesting(false)
+        }
+        .task(id: initialRefreshID) {
+            guard let refreshID = initialRefreshID, lastAutoRefreshedID != refreshID else { return }
+            lastAutoRefreshedID = refreshID
+            startRefresh(isAutomatic: true, customLoadingText: initialLoadingText ?? loadingText)
         }
         .onDisappear {
             activeTask?.cancel()
@@ -240,7 +250,7 @@ struct PullToRefreshScrollView<Content: View>: View {
             ProgressView()
                 .controlSize(.small)
                 .tint(AppTheme.blue)
-            Text(loadingText)
+            Text(activeLoadingText.isEmpty ? loadingText : activeLoadingText)
                 .appFont(size: 13, weight: .semibold)
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(1)
@@ -271,8 +281,10 @@ struct PullToRefreshScrollView<Content: View>: View {
         }
     }
 
-    private func startRefresh() {
+    private func startRefresh(isAutomatic: Bool = false, customLoadingText: String? = nil) {
         activeTask?.cancel()
+        isAutomaticRefresh = isAutomatic
+        activeLoadingText = customLoadingText ?? loadingText
         onPullStart?()
         withAnimation(.easeInOut(duration: 0.26)) {
             phase = .refreshing
@@ -291,6 +303,8 @@ struct PullToRefreshScrollView<Content: View>: View {
     /// Used by iOS 17 `.refreshable` fallback so it keeps the exact same soft docked pill.
     private func runRefreshInline() async {
         activeTask?.cancel()
+        isAutomaticRefresh = false
+        activeLoadingText = loadingText
         onPullStart?()
         withAnimation(.easeInOut(duration: 0.26)) {
             phase = .refreshing
@@ -331,7 +345,9 @@ struct PullToRefreshScrollView<Content: View>: View {
         let holdSeconds: Double
         switch outcome {
         case .success:
-            feedback.notificationOccurred(.success)
+            if !isAutomaticRefresh {
+                feedback.notificationOccurred(.success)
+            }
             holdSeconds = successHoldSeconds
         case .failure:
             feedback.notificationOccurred(.error)
@@ -364,6 +380,7 @@ struct PullToRefreshScrollView<Content: View>: View {
 
             phase = .idle
             didFireThresholdHaptic = false
+            isAutomaticRefresh = false
         }
     }
 }

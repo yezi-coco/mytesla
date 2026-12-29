@@ -17,7 +17,7 @@ from app.services.pricing import (
 )
 from app.services.repository import (
     get_car_efficiency,
-    get_global_avg_price,
+    get_global_avg_price_raw,
     load_activity_windows,
     local_tz,
     parse_period_bounds,
@@ -39,7 +39,7 @@ async def get_stats_summary(
     cid = await resolve_car_id(db.pool, car_id)
     eff, _ = await get_car_efficiency(db.pool, cid)
     s_dt, e_dt = parse_period_bounds(period, start_date, end_date)
-    global_avg_price = await get_global_avg_price(db.pool, cid)
+    raw_global_avg_price = await get_global_avg_price_raw(db.pool, cid)
 
     d_params: List[Any] = [cid]
     d_where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
@@ -252,21 +252,29 @@ async def get_stats_summary(
     dc_charge_count = int(c_row["dc_charge_count"] or 0)
     ac_charge_count = int(c_row["ac_charge_count"] or 0)
     dc_charge_pct = int(round(dc_charge_count * 100.0 / charge_count)) if charge_count > 0 else None
-    period_avg_price = compute_weighted_avg_price(costed_total_cost, costed_energy_used) or global_avg_price
+    raw_period_avg_price = (
+        costed_total_cost / costed_energy_used
+        if (costed_total_cost is not None and costed_energy_used is not None and costed_energy_used > 0 and costed_total_cost >= 0)
+        else None
+    )
+    raw_effective_avg_price = raw_period_avg_price if raw_period_avg_price is not None else raw_global_avg_price
+    period_avg_price = round(raw_effective_avg_price, 4) if raw_effective_avg_price is not None else None
 
-    # Accrual-basis estimated cost & cost-per-km (Option 2A + 3A):
-    # consumed energy = driving energy + parking vampire energy loss
+    # Accrual-basis estimated cost & cost-per-km (Option 2A + 3A, full-precision intermediates):
     park_energy_loss_kwh = park_loss_km * eff
     consumed_energy_kwh = total_energy_kwh + park_energy_loss_kwh
-    effective_avg_price = period_avg_price or global_avg_price
-    estimated_cost = compute_estimated_vehicle_cost(
-        drive_energy_kwh=consumed_energy_kwh,
-        avg_price=effective_avg_price,
-        parking_fee_total=parking_fee_total,
-    )
+    has_energy_cost = raw_effective_avg_price is not None and consumed_energy_kwh >= 0
+    has_parking_cost = combined_park_fee > 0
+    raw_estimated_cost: Optional[float] = None
+    if has_energy_cost or has_parking_cost:
+        raw_estimated_cost = (
+            (consumed_energy_kwh * raw_effective_avg_price if has_energy_cost and raw_effective_avg_price is not None else 0.0)
+            + (combined_park_fee if has_parking_cost else 0.0)
+        )
 
-    cost_per_100km = round(estimated_cost / total_dist * 100.0, 2) if (estimated_cost is not None and total_dist > 0) else None
-    cost_per_km = round(estimated_cost / total_dist, 2) if (estimated_cost is not None and total_dist > 0) else None
+    estimated_cost = round(raw_estimated_cost, 2) if raw_estimated_cost is not None else None
+    cost_per_100km = round(raw_estimated_cost / total_dist * 100.0, 2) if (raw_estimated_cost is not None and total_dist > 0) else None
+    cost_per_km = round(raw_estimated_cost / total_dist, 2) if (raw_estimated_cost is not None and total_dist > 0) else None
 
     return {
         "period": period,

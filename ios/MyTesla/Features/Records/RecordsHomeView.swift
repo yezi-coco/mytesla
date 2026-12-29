@@ -27,6 +27,8 @@ struct RecordsHomeView: View {
                 PullToRefreshScrollView(
                     topMargin: 54,
                     loadingText: "正在刷新记录...",
+                    initialRefreshID: appState.sessionVersion,
+                    initialLoadingText: "正在同步最新记录...",
                     isEnabled: !vm.isBatchMode,
                     onPullStart: { openSwipeDriveId = nil },
                     onRefresh: { await vm.refresh(api: appState.apiClient) }
@@ -217,9 +219,6 @@ struct RecordsHomeView: View {
                     if ok { appState.notifyStatsChanged() }
                 }
             }
-        }
-        .task(id: appState.sessionVersion) {
-            await vm.loadAll(api: appState.apiClient)
         }
         .onChange(of: appState.recordsRevision) { _, _ in
             Task { await vm.loadAll(api: appState.apiClient, allowBackfill: false) }
