@@ -136,12 +136,20 @@ final class StatsViewModel: ObservableObject {
         return succeeded
     }
 
-    /// Cancellation-safe pull-to-refresh returning an explicit outcome for the docked banner.
+    func hydrateDiskCacheIfNeeded(api: APIClient) async {
+        guard !api.isDemoMode, summary == nil else { return }
+        if let cached: StatsSummaryResponse = await LocalDiskCache.shared.load(StatsSummaryResponse.self, key: "stats_30d") {
+            summary = cached
+        }
+    }
+
+    /// Cancellation-safe pull-to-refresh / cold-start sync returning an explicit outcome for the docked banner.
     func refresh(api: APIClient) async -> RefreshOutcome {
         guard !isRefreshing else { return .success("正在刷新") }
         isRefreshing = true
         defer { isRefreshing = false }
 
+        await hydrateDiskCacheIfNeeded(api: api)
         let ok = await Task { @MainActor in
             await self.loadSummary(api: api, showInitialSpinner: false)
         }.value

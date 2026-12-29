@@ -22,7 +22,12 @@ from app.services.geo import (
     match_saved_place,
 )
 from app.services.parking import ActivityWindow, compute_period_bounds, to_utc_aware, to_utc_naive
-from app.services.pricing import TariffSlot, calculate_tou_charging_cost, compute_weighted_avg_price
+from app.services.pricing import (
+    TariffSlot,
+    calculate_tou_charging_cost,
+    compute_calibrated_efficiency,
+    compute_weighted_avg_price,
+)
 
 
 def local_tz() -> ZoneInfo:
@@ -38,16 +43,48 @@ async def resolve_car_id(pool: asyncpg.Pool, car_id: Optional[int] = None) -> in
     return int(found)
 
 
+_EFF_CACHE: Dict[int, Tuple[float, float, str]] = {}
+_EFF_CACHE_TTL_SEC = 60.0
+
+
 async def get_car_efficiency(pool: asyncpg.Pool, car_id: int) -> Tuple[float, str]:
-    """Return (kwh_per_km, 'calibrated' | 'default')."""
-    eff = await pool.fetchval("SELECT efficiency FROM cars WHERE id = $1", car_id)
-    if eff is not None and float(eff) > 0:
-        return float(eff), "calibrated"
-    return float(settings.default_efficiency_kwh_per_km), "default"
+    """Return full-precision (kwh_per_km, 'calibrated' | 'default')."""
+    now_mono = time.monotonic()
+    cached = _EFF_CACHE.get(car_id)
+    if cached is not None and (now_mono - cached[0]) < _EFF_CACHE_TTL_SEC:
+        return cached[1], cached[2]
+
+    charge_row = await pool.fetchrow(
+        """
+        SELECT
+            SUM(charge_energy_added) AS total_energy,
+            SUM(
+                COALESCE(end_rated_range_km, end_ideal_range_km)
+                - COALESCE(start_rated_range_km, start_ideal_range_km)
+            ) AS total_range
+        FROM charging_processes
+        WHERE car_id = $1
+          AND end_date IS NOT NULL
+          AND COALESCE(charge_energy_added, 0) >= 5.0
+          AND COALESCE(end_rated_range_km, end_ideal_range_km) IS NOT NULL
+          AND COALESCE(start_rated_range_km, start_ideal_range_km) IS NOT NULL
+          AND (COALESCE(end_rated_range_km, end_ideal_range_km) - COALESCE(start_rated_range_km, start_ideal_range_km)) >= 20.0
+        """,
+        car_id,
+    )
+    car_eff = await pool.fetchval("SELECT efficiency FROM cars WHERE id = $1", car_id)
+    val, source = compute_calibrated_efficiency(
+        float(charge_row["total_energy"]) if (charge_row and charge_row["total_energy"] is not None) else None,
+        float(charge_row["total_range"]) if (charge_row and charge_row["total_range"] is not None) else None,
+        float(car_eff) if car_eff is not None else None,
+        float(settings.default_efficiency_kwh_per_km),
+    )
+    _EFF_CACHE[car_id] = (now_mono, val, source)
+    return val, source
 
 
-async def get_global_avg_price(pool: asyncpg.Pool, car_id: int) -> Optional[float]:
-    """Calculate weighted average electricity price across all costed charging sessions."""
+async def get_global_avg_price_raw(pool: asyncpg.Pool, car_id: int) -> Optional[float]:
+    """Return full-precision global weighted electricity price (CNY/kWh) for intermediate math."""
     row = await pool.fetchrow(
         """
         SELECT
@@ -60,12 +97,21 @@ async def get_global_avg_price(pool: asyncpg.Pool, car_id: int) -> Optional[floa
         """,
         car_id,
     )
-    if not row:
+    if not row or row["total_cost"] is None or row["total_energy"] is None:
         return None
-    return compute_weighted_avg_price(
-        float(row["total_cost"]) if row["total_cost"] is not None else None,
-        float(row["total_energy"]) if row["total_energy"] is not None else None,
-    )
+    total_energy = float(row["total_energy"])
+    total_cost = float(row["total_cost"])
+    if total_energy <= 0 or total_cost < 0:
+        return None
+    return total_cost / total_energy
+
+
+async def get_global_avg_price(pool: asyncpg.Pool, car_id: int) -> Optional[float]:
+    """Calculate weighted average electricity price across all costed charging sessions."""
+    raw = await get_global_avg_price_raw(pool, car_id)
+    if raw is None:
+        return None
+    return round(raw, 4)
 
 
 async def load_activity_windows(
@@ -91,8 +137,8 @@ async def load_activity_windows(
             sp.latitude AS start_lat, sp.longitude AS start_lon,
             ep.latitude AS end_lat, ep.longitude AS end_lon,
             sp.battery_level AS start_soc, ep.battery_level AS end_soc,
-            COALESCE(sp.rated_battery_range_km, sp.ideal_battery_range_km) AS start_range,
-            COALESCE(ep.rated_battery_range_km, ep.ideal_battery_range_km) AS end_range,
+            COALESCE(d.start_rated_range_km, d.start_ideal_range_km, sp.rated_battery_range_km, sp.ideal_battery_range_km) AS start_range,
+            COALESCE(d.end_rated_range_km, d.end_ideal_range_km, ep.rated_battery_range_km, ep.ideal_battery_range_km) AS end_range,
             sp.outside_temp AS start_temp, ep.outside_temp AS end_temp,
             ea.display_name AS end_address
         FROM drives d

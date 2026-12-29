@@ -314,3 +314,28 @@ def compute_estimated_vehicle_cost(
     if has_parking_cost:
         total += float(parking_fee_total)  # type: ignore[arg-type]
     return round(total, 2)
+
+
+def compute_calibrated_efficiency(
+    total_energy_added_kwh: Optional[float],
+    total_range_added_km: Optional[float],
+    car_efficiency: Optional[float],
+    default_efficiency: float,
+) -> tuple[float, str]:
+    """Return full-precision (kwh_per_km, 'calibrated' | 'default').
+
+    Prefers exact accumulated ratio from completed charging sessions (>=5 kWh, >=20 km)
+    over TeslaMate's 2-decimal rounded cars.efficiency (e.g. 0.13833... vs 0.14).
+    """
+    if (
+        total_energy_added_kwh is not None
+        and total_range_added_km is not None
+        and total_energy_added_kwh >= 5.0
+        and total_range_added_km >= 20.0
+    ):
+        ratio = float(total_energy_added_kwh) / float(total_range_added_km)
+        if 0.08 <= ratio <= 0.35:
+            return ratio, "calibrated"
+    if car_efficiency is not None and float(car_efficiency) > 0:
+        return float(car_efficiency), "calibrated"
+    return float(default_efficiency), "default"

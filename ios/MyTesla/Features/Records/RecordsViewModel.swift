@@ -189,12 +189,27 @@ final class RecordsViewModel: ObservableObject {
         return succeeded
     }
 
-    /// Cancellation-safe pull-to-refresh returning an explicit user-facing outcome.
+    func hydrateDiskCacheIfNeeded(api: APIClient) async {
+        guard !api.isDemoMode, items.isEmpty else { return }
+        if let cached: [TimelineItem] = await LocalDiskCache.shared.load([TimelineItem].self, key: "timeline_default") {
+            items = cached
+        }
+        if let cachedSummary: CachedRecentSummary = await LocalDiskCache.shared.load(CachedRecentSummary.self, key: "recent_summary") {
+            recentDrive = cachedSummary.drive
+            recentCharge = cachedSummary.charge
+            slowChargeReminder = cachedSummary.slowChargeReminder
+        } else if let cachedRecent: RecentDriveSummary = await LocalDiskCache.shared.load(RecentDriveSummary.self, key: "recent_drive") {
+            recentDrive = cachedRecent
+        }
+    }
+
+    /// Cancellation-safe pull-to-refresh / cold-start sync returning an explicit user-facing outcome.
     func refresh(api: APIClient) async -> RefreshOutcome {
         guard !isRefreshing else { return .success("正在刷新") }
         isRefreshing = true
         defer { isRefreshing = false }
 
+        await hydrateDiskCacheIfNeeded(api: api)
         let previousIds = Set(items.map(\.id))
         let ok = await Task { @MainActor in
             await self.loadAll(api: api, allowBackfill: true, showInitialSpinner: false)

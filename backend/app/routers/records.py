@@ -359,8 +359,7 @@ async def _fetch_parking_items(
             range_loss = round(loss, 1)
             energy_loss = round(loss * eff, 2) if loss > 0 else 0.0
         if not w.is_ongoing and w.start_battery_level is not None and w.end_battery_level is not None:
-            delta = w.end_battery_level - w.start_battery_level
-            soc_delta = delta if delta != 0 else None
+            soc_delta = w.end_battery_level - w.start_battery_level
 
         fee_row = fee_map.get(w.parking_key)
         daily_already_charged = False
