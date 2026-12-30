@@ -26,11 +26,12 @@ from app.schemas import (
 )
 from app.services.analytics import downsample_indices
 from app.services.repository import (
-    auto_classify_commute_drives,
+    auto_classify_drives,
     load_saved_places,
     local_tz,
     recalculate_station_rule_charges,
     resolve_car_id,
+    sync_untagged_drives,
     to_utc_naive,
 )
 
@@ -107,6 +108,7 @@ async def get_footprint(
 
 @router.get("/categories/summary", response_model=List[CategorySummaryItem])
 async def get_categories_summary() -> List[CategorySummaryItem]:
+    await sync_untagged_drives(db.pool)
     rows = await db.pool.fetch(
         "SELECT category, COUNT(*) AS cnt FROM app_drive_tags WHERE category IS NOT NULL GROUP BY category"
     )
@@ -374,7 +376,7 @@ async def upsert_saved_place(
         payload.longitude,
         payload.radius_m,
     )
-    await auto_classify_commute_drives(db.pool, since_utc=None)
+    await auto_classify_drives(db.pool, since_utc=None)
     return SavedPlaceItem(
         place_key=r["place_key"],
         name=r["name"],
@@ -389,5 +391,5 @@ async def upsert_saved_place(
 @router.delete("/settings/saved-places/{place_key}", response_model=GenericOkResponse)
 async def delete_saved_place(place_key: Literal["home", "work"]) -> GenericOkResponse:
     await db.pool.execute("DELETE FROM app_saved_places WHERE place_key = $1", place_key)
-    await auto_classify_commute_drives(db.pool, since_utc=None)
+    await auto_classify_drives(db.pool, since_utc=None)
     return GenericOkResponse(message="saved place cleared", data={"place_key": place_key})

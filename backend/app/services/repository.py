@@ -15,9 +15,9 @@ if TYPE_CHECKING:
 from app.config import settings
 from app.services.geo import (
     CityIndex,
+    classify_drive_default,
     geo_cache_key,
     haversine_meters,
-    is_home_work_commute,
     match_charging_station_rule,
     match_saved_place,
 )
@@ -244,23 +244,21 @@ async def load_active_charging_station_rules(pool: asyncpg.Pool) -> List[Dict[st
     return [dict(r) for r in rows]
 
 
-async def auto_classify_commute_drives(
+async def auto_classify_drives(
     pool: asyncpg.Pool,
     since_utc: Optional[datetime] = None,
+    only_untagged: bool = False,
 ) -> int:
-    """Auto-classify home <-> work drives as 'commute' without overwriting manual tags."""
-    places = await load_saved_places(pool)
-    keys = {p.get("place_key") for p in places}
-    if not {"home", "work"}.issubset(keys):
-        if since_utc is None:
-            await pool.execute(
-                "DELETE FROM app_drive_tags WHERE category = 'commute' AND is_manual = FALSE"
-            )
-        return 0
+    """Auto-classify completed drives as 'commute' (home <-> work) or 'personal' (default).
 
+    Preserves all non-null manual tags (is_manual = TRUE AND category IS NOT NULL).
+    Legacy manually cleared rows (category IS NULL) are backfilled per new default rule.
+    """
     params: List[Any] = []
     where = ["d.end_date IS NOT NULL"]
-    if since_utc is not None:
+    if only_untagged:
+        where.append("(t.drive_id IS NULL OR t.category IS NULL)")
+    elif since_utc is not None:
         params.append(to_utc_naive(since_utc))
         where.append(f"d.start_date >= ${len(params)}")
 
@@ -281,41 +279,45 @@ async def auto_classify_commute_drives(
         """,
         *params,
     )
+    if not rows:
+        return 0
 
-    to_tag: List[int] = []
-    to_clear: List[int] = []
+    places = await load_saved_places(pool)
+    to_upsert: List[Tuple[int, str]] = []
     for r in rows:
-        if r["tag_drive_id"] is not None and bool(r["tag_is_manual"]):
+        if r["tag_drive_id"] is not None and bool(r["tag_is_manual"]) and r["tag_category"] is not None:
             continue
         slat = float(r["start_lat"]) if r["start_lat"] is not None else None
         slon = float(r["start_lon"]) if r["start_lon"] is not None else None
         elat = float(r["end_lat"]) if r["end_lat"] is not None else None
         elon = float(r["end_lon"]) if r["end_lon"] is not None else None
-        commute = is_home_work_commute(slat, slon, elat, elon, places)
-        if commute:
-            if r["tag_drive_id"] is None or r["tag_category"] != "commute":
-                to_tag.append(int(r["id"]))
-        elif since_utc is None and r["tag_drive_id"] is not None and r["tag_category"] == "commute":
-            to_clear.append(int(r["id"]))
+        desired = classify_drive_default(slat, slon, elat, elon, places)
+        if (
+            r["tag_drive_id"] is None
+            or r["tag_category"] != desired
+            or (r["tag_category"] is None and bool(r["tag_is_manual"]))
+        ):
+            to_upsert.append((int(r["id"]), desired))
 
-    if to_tag:
+    if to_upsert:
         await pool.executemany(
             """
             INSERT INTO app_drive_tags (drive_id, category, is_manual, updated_at)
-            VALUES ($1, 'commute', FALSE, NOW())
+            VALUES ($1, $2, FALSE, NOW())
             ON CONFLICT (drive_id) DO UPDATE SET
-                category = 'commute',
+                category = EXCLUDED.category,
+                is_manual = FALSE,
                 updated_at = NOW()
-            WHERE app_drive_tags.is_manual = FALSE
+            WHERE app_drive_tags.is_manual = FALSE OR app_drive_tags.category IS NULL
             """,
-            [(did,) for did in to_tag],
+            to_upsert,
         )
-    if to_clear:
-        await pool.execute(
-            "DELETE FROM app_drive_tags WHERE drive_id = ANY($1::int[]) AND is_manual = FALSE",
-            to_clear,
-        )
-    return len(to_tag) + len(to_clear)
+    return len(to_upsert)
+
+
+async def sync_untagged_drives(pool: asyncpg.Pool) -> int:
+    """Fast check that auto-classifies any newly completed or NULL-tagged drives."""
+    return await auto_classify_drives(pool, only_untagged=True)
 
 
 def match_parking_geofence(

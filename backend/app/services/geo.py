@@ -264,6 +264,19 @@ def is_home_work_commute(
     return {s_place.get("place_key"), e_place.get("place_key")} == {"home", "work"}
 
 
+def classify_drive_default(
+    start_lat: Optional[float],
+    start_lon: Optional[float],
+    end_lat: Optional[float],
+    end_lon: Optional[float],
+    places: Sequence[Dict[str, Any]],
+) -> str:
+    """Return 'commute' for home <-> work drives, otherwise default to 'personal'."""
+    if is_home_work_commute(start_lat, start_lon, end_lat, end_lon, places):
+        return "commute"
+    return "personal"
+
+
 def point_in_ring(lon: float, lat: float, ring: Sequence[Sequence[float]]) -> bool:
     """Ray-casting point-in-ring test. Coordinates are GeoJSON [lon, lat]."""
     inside = False

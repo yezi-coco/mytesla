@@ -22,6 +22,7 @@ from app.services.repository import (
     local_tz,
     parse_period_bounds,
     resolve_car_id,
+    sync_untagged_drives,
     to_utc_aware,
     to_utc_naive,
 )
@@ -101,6 +102,7 @@ async def get_stats_summary(
     regen_per_100 = round(regen_total_kwh / total_dist * 100.0, 1) if total_dist > 0 else 0.0
 
     # Tagged trip category breakdown (commute / personal / travel)
+    await sync_untagged_drives(db.pool)
     cat_rows = await db.pool.fetch(
         f"""
         SELECT

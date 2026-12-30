@@ -14,7 +14,7 @@ from app.services.geo import haversine_meters
 from app.services.parking import derive_parking_windows
 from app.services.pricing import ParkingFeeRule, calculate_parking_fee
 from app.services.repository import (
-    auto_classify_commute_drives,
+    auto_classify_drives,
     compute_and_store_charge_tou_cost,
     load_activity_windows,
     local_tz,
@@ -85,7 +85,7 @@ class GeofenceParkingSweeper:
 
     async def _sweep_commute_drives(self) -> int:
         since = datetime.now(timezone.utc) - timedelta(hours=48)
-        return await auto_classify_commute_drives(self._pool, since_utc=since)
+        return await auto_classify_drives(self._pool, since_utc=since)
 
     async def _sweep_parking_geofences(self, lookback_days: int = 2) -> int:
         fences = await self._pool.fetch("SELECT * FROM app_parking_geofences ORDER BY id ASC")

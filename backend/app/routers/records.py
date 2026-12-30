@@ -26,6 +26,7 @@ from app.services.repository import (
     match_saved_place,
     parse_period_bounds,
     resolve_car_id,
+    sync_untagged_drives,
     to_utc_aware,
     to_utc_naive,
 )
@@ -105,6 +106,7 @@ async def _fetch_drive_items(
     city_index: Optional[CityIndex] = None,
     home_city: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
+    await sync_untagged_drives(db.pool)
     params: List[Any] = [car_id]
     where = ["d.car_id = $1", "d.end_date IS NOT NULL"]
     if start_dt is not None:

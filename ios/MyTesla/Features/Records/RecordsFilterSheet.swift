@@ -16,7 +16,6 @@ struct RecordsFilterSheet: View {
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
     private let categoryOptions: [(key: String?, title: String, icon: String)] = [
         (nil, "全部", "square.grid.2x2"),
-        ("uncategorized", "待分类", "tag.slash"),
         ("commute", "通勤", "briefcase.fill"),
         ("personal", "个人", "person.fill"),
         ("travel", "旅游", "suitcase.rolling.fill")
@@ -129,7 +128,7 @@ struct RecordsFilterSheet: View {
                             .appFont(size: 13.5, weight: .semibold)
                             .foregroundStyle(AppTheme.textSecondary)
 
-                        LazyVGrid(columns: gridColumns, spacing: 8) {
+                        HStack(spacing: 8) {
                             ForEach(Array(categoryOptions.enumerated()), id: \.offset) { _, option in
                                 categoryButton(key: option.key, title: option.title, icon: option.icon)
                             }

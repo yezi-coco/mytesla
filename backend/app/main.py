@@ -10,6 +10,7 @@ from app.config import settings
 from app.db import db
 from app.routers import charges, drives, parkings, records, settings_data, stats, system
 from app.services.geo import CityIndex
+from app.services.repository import auto_classify_drives
 from app.services.scheduler import GeofenceParkingSweeper
 
 logging.basicConfig(
@@ -30,6 +31,12 @@ async def lifespan(app: FastAPI):
 
     await db.connect(settings.database_url)
     await db.init_app_tables()
+
+    try:
+        classified = await auto_classify_drives(db.pool, since_utc=None)
+        logger.info("Startup auto-classified %d drives", classified)
+    except Exception as exc:
+        logger.warning("Startup drive auto-classification failed: %s", exc)
 
     sweeper = GeofenceParkingSweeper(db.pool)
     app.state.sweeper = sweeper
