@@ -1118,7 +1118,9 @@ private struct SwipeableDriveRow<Content: View>: View {
                 openSwipeDriveId = nil
                 dragX = 0
             }
-            onSelectCategory(isActive ? nil : key)
+            if !isActive {
+                onSelectCategory(key)
+            }
         } label: {
             VStack(spacing: 5) {
                 Image(systemName: isActive ? "checkmark.circle.fill" : icon)

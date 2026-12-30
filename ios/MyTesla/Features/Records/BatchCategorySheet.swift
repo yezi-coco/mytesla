@@ -26,9 +26,6 @@ struct BatchCategorySheet: View {
                 rowButton(icon: "suitcase.rolling.fill", iconColor: AppTheme.orange, title: "旅游", desc: "自驾游、长途与度假行程") {
                     Task { await onSelect("travel"); dismiss() }
                 }
-                rowButton(icon: "tag.slash", iconColor: AppTheme.textSecondary, title: "清除分类", desc: "移除所选行程的分类标签") {
-                    Task { await onSelect(nil); dismiss() }
-                }
 
                 Spacer()
             }
@@ -42,7 +39,7 @@ struct BatchCategorySheet: View {
                 }
             }
         }
-        .presentationDetents([.height(380)])
+        .presentationDetents([.height(310)])
         .presentationDragIndicator(.visible)
     }
 

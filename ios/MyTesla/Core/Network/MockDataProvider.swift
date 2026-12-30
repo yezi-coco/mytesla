@@ -197,7 +197,7 @@ final class MockDataProvider {
                     driveId: didMo, distanceKm: distMo, efficiencyWhKm: 158 + dOffset,
                     startAddress: "世纪公园", endAddress: "平江路, 苏州市",
                     startLat: 31.2156, startLon: 121.5533, endLat: 31.2397, endLon: 121.4998,
-                    category: dOffset % 2 == 1 ? nil : "commute",
+                    category: dOffset % 2 == 1 ? "personal" : "commute",
                     address: nil, lat: nil, lon: nil, socDelta: -9,
                     parkingKey: nil, rangeLossKm: nil, energyLossKwh: nil, feeAmount: nil, isManualFee: nil, geofenceId: nil,
                     chargeId: nil, energyAddedKwh: nil, rangeAddedKm: nil, cost: nil

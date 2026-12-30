@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.services.geo import (
     CityIndex,
+    classify_drive_default,
     gcj02_to_wgs84,
     has_cjk,
     haversine_meters,
@@ -85,6 +86,22 @@ class TestGeo(unittest.TestCase):
         self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2304, 121.4737, places))
         # missing work
         self.assertFalse(is_home_work_commute(31.2156, 121.5533, 31.2397, 121.4998, [places[0]]))
+
+    def test_classify_drive_default(self) -> None:
+        places = [
+            {"place_key": "home", "name": "家", "latitude": 31.2156, "longitude": 121.5533, "radius_m": 300},
+            {"place_key": "work", "name": "公司", "latitude": 31.2397, "longitude": 121.4998, "radius_m": 300},
+        ]
+        # home <-> work => commute
+        self.assertEqual(classify_drive_default(31.2156, 121.5533, 31.2397, 121.4998, places), "commute")
+        self.assertEqual(classify_drive_default(31.2397, 121.4998, 31.2156, 121.5533, places), "commute")
+        # Everything else => personal
+        self.assertEqual(classify_drive_default(31.2156, 121.5533, 31.2158, 121.5534, places), "personal")
+        self.assertEqual(classify_drive_default(31.2156, 121.5533, 31.2304, 121.4737, places), "personal")
+        self.assertEqual(classify_drive_default(31.2304, 121.4737, 31.2000, 121.4500, places), "personal")
+        self.assertEqual(classify_drive_default(31.2156, 121.5533, 31.2397, 121.4998, [places[0]]), "personal")
+        self.assertEqual(classify_drive_default(31.2156, 121.5533, 31.2397, 121.4998, []), "personal")
+        self.assertEqual(classify_drive_default(None, 121.5533, 31.2397, 121.4998, places), "personal")
 
     def test_has_cjk_and_valid_cached_address(self) -> None:
         self.assertTrue(has_cjk("陆家嘴金融城"))

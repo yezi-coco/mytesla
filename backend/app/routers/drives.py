@@ -21,6 +21,7 @@ from app.services.repository import (
     match_charging_station_rule,
     match_parking_geofence,
     match_saved_place,
+    sync_untagged_drives,
     to_utc_aware,
 )
 
@@ -69,6 +70,7 @@ async def get_drive_detail(
     request: Request,
     enrich_elevation: bool = Query(default=True),
 ) -> Dict[str, Any]:
+    await sync_untagged_drives(db.pool)
     row = await db.pool.fetchrow(
         """
         SELECT
